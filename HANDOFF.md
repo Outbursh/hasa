@@ -5,7 +5,7 @@ Read this first in every session. Keep it current after each meaningful step (co
 ## Purpose
 Hasa ("to sharpen") is a multi-teacher learning platform that grew out of Chainage (CE 212 Elementary Surveying, TUP Visayas).
 Teachers create courses, write weekly lessons and (Stage B) run quizzes that resist cheating and AI dependency.
-Students join with a 6-character course code. Live at https://hasa.vercel.app (custom domain later: hasa.ph or gethasa.com).
+Students join with a 6-character course code. Live at https://hasa-two.vercel.app (hasa.vercel.app was already taken by another Vercel user; custom domain later: hasa.ph or gethasa.com).
 
 ## History
 - 2026-11-21: Stage A built in a cloud session; migration `hasa_0001_core` applied. Stage B (question bank, quiz engine,
@@ -63,12 +63,12 @@ Students join with a 6-character course code. Live at https://hasa.vercel.app (c
 
 ## Gotchas
 - The cloud build machine can't reach supabase.co; test against the deployed site (built-in browser).
-- Supabase Auth → URL Configuration → Redirect URLs must include `https://hasa.vercel.app/**` (Earl added it 2026-12-12).
+- Supabase Auth → URL Configuration → Redirect URLs must include the live Hasa address + `/**`. Earl added `https://hasa.vercel.app/**` on 2026-12-12, but that name belongs to someone else: check it was replaced with the real address.
 - Never touch Chainage tables or run DB changes while students are taking a Chainage quiz.
 - Database writes go to Chainage production: show Earl the SQL and wait for "go" before applying.
 
 ## Next steps
-1. Check that hasa.vercel.app deploys from `main` and that sign-in works with a Chainage account.
+1. Vercel project `hasa` (prj_iJMefnqDnVzNZpNn9pZ16RWdaFig, team outburshs-projects) deploys `main` automatically. Check sign-in with a Chainage account.
 2. Stage B (rebuild): migration `0002` (question bank, quiz sessions, items, answers, leave/offline tracking, AI traps) —
    show SQL to Earl before applying; then the teacher question-bank UI and the student quiz runner. Model on Chainage's quiz engine
    (migrations `quiz_engine_*`, `quiz_seq_mode_*`, `quiz_leave_limit`, `quiz_offline_and_resume_tracking`).

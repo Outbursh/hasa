@@ -43,6 +43,7 @@ code { background: #efe7d7; padding: .1em .35em; border-radius: 4px; font-size: 
 .topnav { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: flex-end; }
 .topnav a { color: var(--ink); text-decoration: none; font-weight: 700; font-size: .95rem; }
 .topnav a:hover { color: var(--accent-ink); }
+.topnav a.btn, .topnav a.btn:hover { color: var(--paper); }
 .page { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
 .narrow { max-width: 460px; margin: 2rem auto; }
 .reading { max-width: 760px; margin: 0 auto; }

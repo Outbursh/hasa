@@ -2,7 +2,7 @@
 
 Weekly lessons and honest quizzes for teachers and their classes. Next.js 16 + Supabase, deployed on Vercel.
 
-- Live: https://hasa.vercel.app
+- Live: https://hasa-two.vercel.app
 - Read `HANDOFF.md` before changing anything.
 
 ## Run locally
