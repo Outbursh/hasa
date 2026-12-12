@@ -149,7 +149,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   someone else's email would be linked when the real owner uses Google. Check whether to stop auto-confirm (affects Chainage).
 - Google Cloud: project `hasa-517516` (account sotoearl@gmail.com), OAuth client "Hasa Web Client" (origin hasa-two.vercel.app,
   redirect = Supabase callback). Supabase Google provider ON (2026-12-13). Redirect URLs: chainage-nu + hasa-two only (stranger-owned
-  hasa.vercel.app removed). Privacy page `/privacy` added for Google's consent screen. Check whether the app is published (Audience).
+  hasa.vercel.app removed). Privacy page `/privacy` added for Google's consent screen. Google app published "In production" 2026-12-13; button reaches Google account chooser (tested).
 - Google gives `full_name` but not first/last name; `hasa_ensure_profile` fills full_name only. Check whether pages need first/last.
 
 ## Lesson blocks
