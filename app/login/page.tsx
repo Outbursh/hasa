@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
+import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 
 function LoginForm() {
@@ -42,7 +43,7 @@ function LoginForm() {
         </div>
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <div className="notice bad">{error}</div>}
         <button className="btn btn-accent btn-full" disabled={busy}>

@@ -174,3 +174,9 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
   .card { padding: .95rem; }
   .joincode { font-size: 1.6rem; }
 }
+
+/* Password show/hide */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 4.2rem; }
+.pw-toggle { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; font: inherit; font-size: .85rem; font-weight: 700; color: var(--teal); padding: .35rem .5rem; cursor: pointer; border-radius: 6px; }
+.pw-toggle:hover { background: var(--teal-soft); }

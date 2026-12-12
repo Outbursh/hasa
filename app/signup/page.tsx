@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
+import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 
 function SignupForm() {
@@ -80,12 +81,12 @@ function SignupForm() {
         </div>
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
           <div className="hint">At least 8 characters.</div>
         </div>
         <div className="field">
           <label htmlFor="confirm">Confirm password</label>
-          <input id="confirm" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <PasswordInput id="confirm" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </div>
         {error && <div className="notice bad">{error}</div>}
         {info && <div className="notice ok">{info}</div>}

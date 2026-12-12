@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
+import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 
 /** The reset email lands here; supabase-js reads the recovery token from the URL and signs the user in. */
@@ -53,11 +54,11 @@ export default function ResetPage() {
         <form onSubmit={submit}>
           <div className="field">
             <label htmlFor="pw">New password</label>
-            <input id="pw" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="pw" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="pw2">Confirm new password</label>
-            <input id="pw2" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <PasswordInput id="pw2" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </div>
           {error && <div className="notice bad">{error}</div>}
           <button className="btn btn-accent btn-full" disabled={busy}>

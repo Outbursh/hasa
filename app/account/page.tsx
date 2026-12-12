@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
+import PasswordInput from "@/components/PasswordInput";
 
 function Account() {
   const { profile, refreshProfile } = useAuth();
@@ -76,11 +77,11 @@ function Account() {
         <h3>Change password</h3>
         <div className="field">
           <label>New password</label>
-          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <PasswordInput autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </div>
         <div className="field">
           <label>Confirm new password</label>
-          <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+          <PasswordInput autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
         </div>
         {pwMsg && <div className={`notice ${pwMsg.ok ? "ok" : "bad"}`}>{pwMsg.text}</div>}
         <button className="btn" disabled={busy}>
