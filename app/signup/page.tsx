@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
+import GoogleSignIn from "@/components/GoogleSignIn";
 import { emailMatches, getCapture, sealEntry, setCapture, type CaptureState } from "@/lib/vault";
 
 function SignupForm() {
@@ -124,6 +125,7 @@ function SignupForm() {
       <h1>Create your account</h1>
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
       {captureNote && <div className="notice bad small">{captureNote}</div>}
+      <GoogleSignIn next={next} />
       <form onSubmit={submit}>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>

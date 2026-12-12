@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
+import GoogleSignIn from "@/components/GoogleSignIn";
 
 function LoginForm() {
   const router = useRouter();
@@ -35,6 +36,7 @@ function LoginForm() {
   return (
     <div className="narrow card">
       <h1>Sign in</h1>
+      <GoogleSignIn next={next} />
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="email">Email</label>

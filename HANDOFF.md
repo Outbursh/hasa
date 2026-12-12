@@ -132,6 +132,22 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   `metadataBase` set to https://hasa-two.vercel.app (change when the custom domain arrives).
 - Site palette (globals.css) was NOT changed to the logo colors; only the logo assets were added.
 
+## Google sign-in (main, 2026-12-12)
+- Why: after a vault capture link was sent to students by mistake (capture was on, no format filter, 0 entries captured;
+  Claude turned capture off at Earl's go, 2026-12-12 ~18:11 PHT), Earl wants students on Google sign-in so Hasa never handles their passwords.
+- Code: `components/GoogleSignIn.tsx` ("Continue with Google", `prompt=select_account`) on /login and /signup. Returns to
+  `/login?next=…`, which forwards signed-in users; failures come back as `#error_description=…` and are shown, then cleared.
+  Implicit flow kept (no `flowType: "pkce"`) so password-reset emails still work when opened on another device.
+- Needs in the dashboard (Earl): Supabase Auth → Providers → Google ON with a Google Cloud OAuth client (can reuse Brick Down's client:
+  add redirect URI `https://ryanmyywhrcdgdbdzwup.supabase.co/auth/v1/callback`); Auth → URL Configuration → Redirect URLs must include
+  `https://hasa-two.vercel.app/**` — **check whether it does**; if not, Supabase sends users to the Site URL (Chainage) instead.
+- Migration `0006_hasa_google_signin.sql`: Chainage's `handle_new_user` also skips non-email providers, so Google users don't get a
+  Chainage profile. **Check whether 0006 has been applied** before Google sign-in is used (Chainage production: needs Earl's go).
+- Account linking: Supabase links a Google login to an existing account with the same (confirmed) email, so students keep their progress.
+  Caution: Chainage's `auto_confirm_email` trigger confirms every email sign-up without proof of ownership, so an account made with
+  someone else's email would be linked when the real owner uses Google. Check whether to stop auto-confirm (affects Chainage).
+- Google gives `full_name` but not first/last name; `hasa_ensure_profile` fills full_name only. Check whether pages need first/last.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
