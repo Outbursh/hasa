@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
-import { DEFAULT_GRADING, gradingProblems, round } from "@/lib/grading";
+import { DEFAULT_GRADING, ensureIds, gradingProblems, round } from "@/lib/grading";
 import { confirmDialog } from "@/lib/dialog";
 import GradingView from "@/components/GradingView";
 import type { Course, Grading } from "@/lib/types";
@@ -10,7 +10,7 @@ import type { Course, Grading } from "@/lib/types";
 const clone = (g: Grading): Grading => JSON.parse(JSON.stringify(g));
 
 export default function GradingTab({ course, onChange }: { course: Course; onChange: () => Promise<void> | void }) {
-  const saved = course.grading?.terms?.length ? course.grading : DEFAULT_GRADING;
+  const saved = ensureIds(course.grading?.terms?.length ? course.grading : DEFAULT_GRADING);
   const [g, setG] = useState<Grading>(clone(saved));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -27,15 +27,16 @@ export default function GradingTab({ course, onChange }: { course: Course; onCha
   async function save() {
     if (problems.length || busy) return;
     setBusy(true);
-    const clean: Grading = {
+    const clean: Grading = ensureIds({
       final_mode: g.final_mode,
       note: (g.note ?? "").trim(),
       terms: g.terms.map((t) => ({
+        id: t.id,
         name: t.name.trim(),
         weight: Number(t.weight) || 0,
-        components: t.components.map((c) => ({ name: c.name.trim(), weight: Number(c.weight) || 0, ...(c.detail?.trim() ? { detail: c.detail.trim() } : {}) })),
+        components: t.components.map((c) => ({ id: c.id, name: c.name.trim(), weight: Number(c.weight) || 0, ...(c.detail?.trim() ? { detail: c.detail.trim() } : {}) })),
       })),
-    };
+    });
     const { error } = await supabase().from("hasa_courses").update({ grading: clean }).eq("id", course.id);
     setBusy(false);
     if (error) return setMsg({ ok: false, text: friendlyError(error) });

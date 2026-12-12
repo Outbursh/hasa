@@ -227,3 +227,8 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
 .google-btn:hover { background: #f6f1e7; }
 .or-divider { display: flex; align-items: center; gap: .75rem; margin: 1.1rem 0; color: var(--muted, #6b6b6b); font-size: .85rem; }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* --- gradebook table --- */
+table.gradebook th, table.gradebook td { padding: .4rem .55rem; text-align: center; }
+table.gradebook td input { text-align: center; }
+table.gradebook tbody td:first-child, table.gradebook thead th:first-child { position: sticky; left: 0; background: var(--paper, #fff); z-index: 1; }

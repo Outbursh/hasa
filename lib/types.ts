@@ -28,11 +28,13 @@ export interface Course {
 }
 
 export interface GradingComponent {
+  id?: string;
   name: string;
   weight: number;
   detail?: string;
 }
 export interface GradingTerm {
+  id?: string;
   name: string;
   weight: number;
   components: GradingComponent[];
@@ -66,6 +68,7 @@ export interface Quiz {
   start_lesson_id: string;
   end_lesson_id: string;
   term: string | null;
+  component_id: string | null;
   item_count: number;
   item_seconds: number;
   time_limit_minutes: number | null;
@@ -150,4 +153,17 @@ export function newBlock(type: BlockType): Block {
     case "grading":
       return { id, type };
   }
+}
+
+/** One row of hasa_gradebook(course): a student's standing in one grading component. */
+export interface GradebookRow {
+  user_id: string;
+  first_name: string | null;
+  last_name: string | null;
+  component_id: string;
+  manual_score: number | null;
+  quiz_avg: number | null;
+  quizzes_counted: number;
+  quizzes_total: number;
+  effective: number | null;
 }

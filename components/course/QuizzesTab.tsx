@@ -14,6 +14,7 @@ type Form = {
   start_lesson_id: string;
   end_lesson_id: string;
   term: string;
+  component_id: string;
   item_count: string;
   item_seconds: string;
   time_limit_minutes: string;
@@ -40,6 +41,7 @@ const toForm = (q: Quiz): Form => ({
   start_lesson_id: q.start_lesson_id,
   end_lesson_id: q.end_lesson_id,
   term: q.term ?? "",
+  component_id: q.component_id ?? "",
   item_count: String(q.item_count),
   item_seconds: String(q.item_seconds),
   time_limit_minutes: q.time_limit_minutes ? String(q.time_limit_minutes) : "",
@@ -79,7 +81,10 @@ export default function QuizzesTab({ course }: { course: Course }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const terms = (course.grading?.terms ?? []).map((t) => t.name);
+  const schemeTerms = course.grading?.terms ?? [];
+  const terms = schemeTerms.map((t) => t.name);
+  // components of the term currently chosen in the form (for the "feeds" picker)
+  const formComponents = (name: string) => schemeTerms.find((t) => t.name === name)?.components.filter((c) => c.id) ?? [];
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -119,6 +124,7 @@ export default function QuizzesTab({ course }: { course: Course }) {
       start_lesson_id: lessons[0]?.id ?? "",
       end_lesson_id: lessons[lessons.length - 1]?.id ?? "",
       term: terms[0] ?? "",
+      component_id: "",
       item_count: "10",
       item_seconds: "90",
       time_limit_minutes: "",
@@ -142,6 +148,7 @@ export default function QuizzesTab({ course }: { course: Course }) {
       start_lesson_id: form.start_lesson_id,
       end_lesson_id: form.end_lesson_id,
       term: form.term || null,
+      component_id: form.component_id || null,
       item_count: Number(form.item_count),
       item_seconds: Number(form.item_seconds),
       time_limit_minutes: form.time_limit_minutes ? Number(form.time_limit_minutes) : null,
@@ -208,7 +215,7 @@ export default function QuizzesTab({ course }: { course: Course }) {
             </div>
             <div className="field" style={{ flex: "1 1 160px" }}>
               <label>Term</label>
-              <select value={form.term} onChange={(e) => set("term", e.target.value)}>
+              <select value={form.term} onChange={(e) => setForm((f) => (f ? { ...f, term: e.target.value, component_id: "" } : f))}>
                 <option value="">None</option>
                 {terms.map((t) => (
                   <option key={t} value={t}>
@@ -217,7 +224,22 @@ export default function QuizzesTab({ course }: { course: Course }) {
                 ))}
               </select>
             </div>
+            <div className="field" style={{ flex: "1 1 200px" }}>
+              <label>Counts toward</label>
+              <select value={form.component_id} onChange={(e) => set("component_id", e.target.value)} disabled={!form.term}>
+                <option value="">Not graded (practice)</option>
+                {formComponents(form.term).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+          <p className="muted small" style={{ marginTop: "-0.25rem" }}>
+            &ldquo;Counts toward&rdquo; is the grading part a student&apos;s score on this quiz feeds (e.g. Weekly assessment). Leave it on
+            &ldquo;Not graded&rdquo; for practice quizzes that shouldn&apos;t affect grades.
+          </p>
           <div className="row" style={{ alignItems: "flex-start" }}>
             <div className="field" style={{ flex: "1 1 260px" }}>
               <label>From lesson</label>

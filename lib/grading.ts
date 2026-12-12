@@ -1,7 +1,25 @@
-import type { Grading } from "./types";
+import type { Grading, GradingTerm } from "./types";
 
-/** Same default the database uses (module style, three terms). */
-export const DEFAULT_GRADING: Grading = {
+/** A short, stable id for a term or component, so quiz links and stored grades survive a rename. */
+function newId(prefix: "t" | "c"): string {
+  const rand = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : Math.random().toString(36).slice(2, 14);
+  return `${prefix}_${rand}`;
+}
+
+/** Give every term and component a stable id where one is missing, without disturbing the ids already there. */
+export function ensureIds(g: Grading): Grading {
+  return {
+    ...g,
+    terms: g.terms.map((t) => ({
+      ...t,
+      id: t.id || newId("t"),
+      components: t.components.map((c) => ({ ...c, id: c.id || newId("c") })),
+    })),
+  };
+}
+
+/** Same default the database uses (module style, three terms), with ids. */
+export const DEFAULT_GRADING: Grading = ensureIds({
   final_mode: "average",
   note: "",
   terms: ["Prelim", "Midterm", "End-term"].map((name, i) => ({
@@ -12,7 +30,7 @@ export const DEFAULT_GRADING: Grading = {
       { name: `${name} exam`, weight: 30 },
     ],
   })),
-};
+});
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 
@@ -52,4 +70,52 @@ export function gradingFormulas(g: Grading): { term: string; formula: string }[]
 export function finalFormula(g: Grading): string {
   if (g.final_mode === "average") return `Final grade = (${g.terms.map((t) => t.name).join(" + ")}) ÷ ${g.terms.length}`;
   return "Final grade = " + g.terms.map((t) => `${round(t.weight / 100, 4)} × ${t.name}`).join(" + ");
+}
+
+export interface TermGrade {
+  term: GradingTerm;
+  grade: number | null; // 0..100, weighted over the components that have a score (renormalised)
+  entered: number;      // components with a score
+  total: number;        // components in the term
+  missing: string[];    // names of components still empty
+}
+
+/** Per-term grade from each component's effective score (componentId -> 0..100 or null). Empty components are left out
+ *  (excused), so a term shows the grade "so far" and lists what's still missing. */
+export function computeTermGrades(g: Grading, effective: Record<string, number | null>): TermGrade[] {
+  return g.terms.map((t) => {
+    let wsum = 0;
+    let acc = 0;
+    let entered = 0;
+    const missing: string[] = [];
+    t.components.forEach((c) => {
+      const v = c.id ? effective[c.id] : null;
+      if (v === null || v === undefined) {
+        missing.push(c.name);
+        return;
+      }
+      acc += (Number(c.weight) || 0) * v;
+      wsum += Number(c.weight) || 0;
+      entered += 1;
+    });
+    return { term: t, grade: wsum > 0 ? Math.round((acc / wsum) * 100) / 100 : null, entered, total: t.components.length, missing };
+  });
+}
+
+/** Final grade from the term grades, over the terms that have one (average, or weighted by term weight). */
+export function computeFinal(g: Grading, termGrades: TermGrade[]): { grade: number | null; missingTerms: string[] } {
+  const present = termGrades.filter((t) => t.grade !== null);
+  const missingTerms = termGrades.filter((t) => t.grade === null).map((t) => t.term.name);
+  if (!present.length) return { grade: null, missingTerms };
+  if (g.final_mode === "average") {
+    const avg = present.reduce((a, t) => a + (t.grade as number), 0) / present.length;
+    return { grade: Math.round(avg * 100) / 100, missingTerms };
+  }
+  let wsum = 0;
+  let acc = 0;
+  present.forEach((t) => {
+    acc += (Number(t.term.weight) || 0) * (t.grade as number);
+    wsum += Number(t.term.weight) || 0;
+  });
+  return { grade: wsum > 0 ? Math.round((acc / wsum) * 100) / 100 : null, missingTerms };
 }
