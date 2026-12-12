@@ -1,0 +1,76 @@
+# Hasa — handoff
+
+Read this first in every session. Keep it current after each meaningful step (commit and push).
+
+## Purpose
+Hasa ("to sharpen") is a multi-teacher learning platform that grew out of Chainage (CE 212 Elementary Surveying, TUP Visayas).
+Teachers create courses, write weekly lessons and (Stage B) run quizzes that resist cheating and AI dependency.
+Students join with a 6-character course code. Live at https://hasa.vercel.app (custom domain later: hasa.ph or gethasa.com).
+
+## History
+- 2026-11-21: Stage A built in a cloud session; migration `hasa_0001_core` applied. Stage B (question bank, quiz engine,
+  runner) built and committed locally only. Neither was pushed (the repo wasn't reachable) and that build machine was later cleared.
+- 2026-12-12: Repo created by Earl. Stage A **app rebuilt from scratch** against the already-applied database;
+  `supabase/migrations/0001_hasa_core.sql` recovered byte-for-byte from `supabase_migrations.schema_migrations`
+  (md5 of the body matches the stored statement). Stage B code is lost and must be rebuilt.
+
+## Architecture
+- Next.js 16 (App Router) on Vercel. Pages are client components that talk to Supabase directly with the publishable key;
+  **security comes from Row Level Security**, not from the frontend.
+- Supabase project `ryanmyywhrcdgdbdzwup` — **this is Chainage's production project** (shared). Hasa tables are all prefixed `hasa_`.
+  Chainage tables are untouched; Chainage keeps running from Outbursh/chainage at chainage-nu.vercel.app.
+- Auth is shared: a Chainage account signs in to Hasa with the same email and password (a password change applies to both).
+  `hasa_ensure_profile()` creates the Hasa profile on first sign-in (Chainage admin → Hasa admin).
+  Sign-ups made in Hasa carry `app: "hasa"` metadata, and Chainage's `handle_new_user` skips them (checked 2026-12-12, still in place
+  after Chainage migration `0015_lock_profile_role`). Chainage's auto-confirm trigger means new accounts are usable immediately.
+- Lesson images: public Storage bucket `hasa-media` (5 MB, images only), path `<course_id>/<lesson_id>/<file>`; only that course's teachers can upload/delete.
+- Env vars (Vercel, all environments): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_KEY` (sb_publishable_…). See `.env.example`.
+
+## Data model (supabase/migrations/0001_hasa_core.sql)
+- `hasa_profiles` (platform_role: student | teacher | admin; role changes only by admin or the approval RPC — trigger `hasa_guard_role`)
+- `hasa_teacher_requests` → approved/declined by an admin in /admin (`hasa_decide_teacher`)
+- `hasa_courses` (owner + unique 6-char `join_code`, set server-side by trigger; regenerated only via `hasa_new_join_code`),
+  `hasa_course_staff` (co-teachers; no UI yet), `hasa_sections`
+- `hasa_enrollments` (join only through `hasa_join_course(code, section)`; teacher can move section / drop / restore)
+- `hasa_weeks` (number 0–60 unique per course, published flag) → `hasa_lessons` (blocks jsonb, position, published flag)
+- Students see a lesson only if the lesson AND its week are published.
+- Helpers: `hasa_is_admin`, `hasa_can_teach`, `hasa_is_teacher_of(course)`, `hasa_is_member_of(course)`, `hasa_preview_course(code)`.
+
+## App map
+| Route | What |
+|---|---|
+| `/` | Landing (redirects signed-in users to /dashboard) |
+| `/login`, `/signup`, `/forgot`, `/reset` | Auth. `?next=` is honoured (in-app paths only) |
+| `/dashboard` | Join box, Teaching (create course), Enrolled, teacher-access request, archived toggle |
+| `/join?code=` | Course preview + section choice (required if the course has sections) |
+| `/c/[id]` | Teacher tabs: Weeks & lessons · Students (roster, CSV) · Sections & joining (code, link, sections, details, archive, delete) · Student view. Students: published weeks/lessons |
+| `/c/[id]/lesson/[lessonId]` | Lesson reader with prev/next across weeks |
+| `/c/[id]/edit/[lessonId]` | Lesson editor: blocks, live preview, autosave 30 s, Ctrl+S, unsaved-changes guard, publish |
+| `/admin` | Teacher requests, users (role student↔teacher), all courses |
+| `/account` | Name, school, password |
+
+## Lesson blocks
+`heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
+`callout` (note | tip | warning, Markdown) | `divider`. Markdown is rendered without raw HTML. Types in `lib/types.ts`.
+
+## Decisions
+- Same Supabase project as Chainage (Free plan allows 2 active projects; students keep their accounts).
+- Client-rendered pages (no proxy/middleware) to keep the Next 16 surface small; RLS does all authorization.
+- Fonts: Bricolage Grotesque (display) + Atkinson Hyperlegible (body), self-hosted via @fontsource (no Google Fonts at build).
+- Colours: workshop orange `#d2602a` + clean teal `#1d7069` on warm paper.
+- Destructive actions confirm first; courses are archived rather than deleted (delete needs the course code typed).
+- Chainage's offline / reopen (leave) tracking rules must be carried into the Stage B quiz engine (Earl, Nov 2026).
+
+## Gotchas
+- The cloud build machine can't reach supabase.co; test against the deployed site (built-in browser).
+- Supabase Auth → URL Configuration → Redirect URLs must include `https://hasa.vercel.app/**` (Earl added it 2026-12-12).
+- Never touch Chainage tables or run DB changes while students are taking a Chainage quiz.
+- Database writes go to Chainage production: show Earl the SQL and wait for "go" before applying.
+
+## Next steps
+1. Check that hasa.vercel.app deploys from `main` and that sign-in works with a Chainage account.
+2. Stage B (rebuild): migration `0002` (question bank, quiz sessions, items, answers, leave/offline tracking, AI traps) —
+   show SQL to Earl before applying; then the teacher question-bank UI and the student quiz runner. Model on Chainage's quiz engine
+   (migrations `quiz_engine_*`, `quiz_seq_mode_*`, `quiz_leave_limit`, `quiz_offline_and_resume_tracking`).
+3. Stage C: attendance, check-out QR, gradebook.
+4. Later: co-teacher UI (add by email), custom domain.

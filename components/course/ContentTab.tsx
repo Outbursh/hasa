@@ -1,0 +1,249 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase, friendlyError } from "@/lib/supabase";
+import type { Course, Lesson, Week } from "@/lib/types";
+
+type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published" | "updated_at">;
+
+function WeekEditor({ week, onSaved, onCancel }: { week: Week; onSaved: () => void; onCancel: () => void }) {
+  const [title, setTitle] = useState(week.title);
+  const [summary, setSummary] = useState(week.summary ?? "");
+  const [number, setNumber] = useState(String(week.number));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const n = Number(number);
+    if (!Number.isInteger(n) || n < 0 || n > 60) return setError("Week number must be a whole number from 0 to 60.");
+    setBusy(true);
+    const { error: err } = await supabase()
+      .from("hasa_weeks")
+      .update({ title: title.trim(), summary: summary.trim() || null, number: n })
+      .eq("id", week.id);
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    onSaved();
+  }
+
+  return (
+    <form onSubmit={save} style={{ padding: ".9rem 1.1rem", borderBottom: "1px solid var(--line)" }}>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="field" style={{ width: 90 }}>
+          <label>Week</label>
+          <input type="number" min={0} max={60} value={number} onChange={(e) => setNumber(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: "1 1 240px" }}>
+          <label>Title</label>
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Measurement of horizontal distances" />
+        </div>
+      </div>
+      <div className="field">
+        <label>Summary (optional)</label>
+        <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} />
+      </div>
+      {error && <div className="notice bad">{error}</div>}
+      <div className="row">
+        <button className="btn btn-small" disabled={busy}>
+          Save week
+        </button>
+        <button type="button" className="btn btn-ghost btn-small" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function ContentTab({ course }: { course: Course }) {
+  const router = useRouter();
+  const [weeks, setWeeks] = useState<Week[]>([]);
+  const [lessons, setLessons] = useState<LessonLite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [editingWeek, setEditingWeek] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const sb = supabase();
+    const [w, l] = await Promise.all([
+      sb.from("hasa_weeks").select("*").eq("course_id", course.id).order("number"),
+      sb.from("hasa_lessons").select("id, week_id, title, position, published, updated_at").eq("course_id", course.id).order("position"),
+    ]);
+    const err = w.error || l.error;
+    setError(err ? friendlyError(err) : null);
+    setWeeks((w.data ?? []) as Week[]);
+    setLessons((l.data ?? []) as LessonLite[]);
+    setLoading(false);
+  }, [course.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function run(fn: () => PromiseLike<{ error: unknown }>) {
+    if (busy) return false;
+    setBusy(true);
+    const { error: err } = await fn();
+    setBusy(false);
+    if (err) {
+      setError(friendlyError(err));
+      return false;
+    }
+    setError(null);
+    await load();
+    return true;
+  }
+
+  async function addWeek() {
+    const next = weeks.length ? Math.max(...weeks.map((w) => w.number)) + 1 : 1;
+    if (next > 60) return setError("A course can have up to 60 weeks.");
+    if (busy) return;
+    setBusy(true);
+    const { data, error: err } = await supabase()
+      .from("hasa_weeks")
+      .insert({ course_id: course.id, number: next, title: "" })
+      .select("id")
+      .single();
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    await load();
+    setEditingWeek(data!.id);
+  }
+
+  async function addLesson(week: Week) {
+    if (busy) return;
+    const inWeek = lessons.filter((l) => l.week_id === week.id);
+    const position = inWeek.length ? Math.max(...inWeek.map((l) => l.position)) + 1 : 0;
+    setBusy(true);
+    const { data, error: err } = await supabase()
+      .from("hasa_lessons")
+      .insert({ week_id: week.id, course_id: course.id, position, title: "Untitled lesson", blocks: [] })
+      .select("id")
+      .single();
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    router.push(`/c/${course.id}/edit/${data!.id}`);
+  }
+
+  async function moveLesson(week: Week, idx: number, dir: -1 | 1) {
+    const inWeek = lessons.filter((l) => l.week_id === week.id);
+    const a = inWeek[idx];
+    const b = inWeek[idx + dir];
+    if (!a || !b) return;
+    // Renumber the whole week so duplicate positions can't stick around.
+    const order = [...inWeek];
+    order[idx] = b;
+    order[idx + dir] = a;
+    await run(async () => {
+      const sb = supabase();
+      for (let i = 0; i < order.length; i++) {
+        if (order[i].position === i) continue;
+        const { error: err } = await sb.from("hasa_lessons").update({ position: i }).eq("id", order[i].id);
+        if (err) return { error: err };
+      }
+      return { error: null };
+    });
+  }
+
+  async function deleteWeek(w: Week) {
+    const count = lessons.filter((l) => l.week_id === w.id).length;
+    const msg = count
+      ? `Delete Week ${w.number} and its ${count} lesson(s)? This can't be undone. (Hiding the week keeps it but removes it from students' view.)`
+      : `Delete Week ${w.number}?`;
+    if (!window.confirm(msg)) return;
+    await run(() => supabase().from("hasa_weeks").delete().eq("id", w.id));
+  }
+
+  async function deleteLesson(l: LessonLite) {
+    if (!window.confirm(`Delete the lesson "${l.title}"? This can't be undone. (Hiding it keeps it but removes it from students' view.)`)) return;
+    await run(() => supabase().from("hasa_lessons").delete().eq("id", l.id));
+  }
+
+  if (loading) return <p className="center-note">Loading weeks…</p>;
+
+  return (
+    <div>
+      {error && <div className="notice bad">{error}</div>}
+      <div className="spread" style={{ marginBottom: "1rem" }}>
+        <p className="muted small" style={{ margin: 0 }}>
+          Students see a lesson only when both the lesson and its week are shown.
+        </p>
+        <button className="btn btn-small" onClick={addWeek} disabled={busy}>
+          + Add week
+        </button>
+      </div>
+      {!weeks.length && <p className="muted">No weeks yet. Add Week 1 to start writing lessons.</p>}
+      {weeks.map((w) => {
+        const inWeek = lessons.filter((l) => l.week_id === w.id);
+        return (
+          <section key={w.id} className="week">
+            {editingWeek === w.id ? (
+              <WeekEditor
+                week={w}
+                onCancel={() => setEditingWeek(null)}
+                onSaved={async () => {
+                  setEditingWeek(null);
+                  await load();
+                }}
+              />
+            ) : (
+              <div className="week-head">
+                <div>
+                  <div className="week-num">Week {w.number}</div>
+                  <h3 style={{ margin: 0 }}>{w.title || <span className="muted">Untitled week</span>}</h3>
+                  {w.summary && <p className="small muted" style={{ margin: ".2rem 0 0" }}>{w.summary}</p>}
+                </div>
+                <div className="row">
+                  <span className={`pill ${w.published ? "on" : ""}`}>{w.published ? "Shown" : "Hidden"}</span>
+                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => run(() => supabase().from("hasa_weeks").update({ published: !w.published }).eq("id", w.id))}>
+                    {w.published ? "Hide" : "Show"}
+                  </button>
+                  <button className="btn btn-ghost btn-small" onClick={() => setEditingWeek(w.id)}>
+                    Edit
+                  </button>
+                  <button className="btn btn-danger btn-small" disabled={busy} onClick={() => deleteWeek(w)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            )}
+            {inWeek.map((l, i) => (
+              <div key={l.id} className="lesson-row">
+                <div className="row">
+                  <button className="icon-btn" aria-label="Move up" disabled={i === 0 || busy} onClick={() => moveLesson(w, i, -1)}>
+                    ↑
+                  </button>
+                  <button className="icon-btn" aria-label="Move down" disabled={i === inWeek.length - 1 || busy} onClick={() => moveLesson(w, i, 1)}>
+                    ↓
+                  </button>
+                  <Link href={`/c/${course.id}/edit/${l.id}`}>{l.title}</Link>
+                </div>
+                <div className="row">
+                  <span className={`pill ${l.published ? "on" : ""}`}>{l.published ? "Published" : "Draft"}</span>
+                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => run(() => supabase().from("hasa_lessons").update({ published: !l.published }).eq("id", l.id))}>
+                    {l.published ? "Unpublish" : "Publish"}
+                  </button>
+                  <Link className="btn btn-ghost btn-small" href={`/c/${course.id}/lesson/${l.id}`}>
+                    View
+                  </Link>
+                  <button className="btn btn-danger btn-small" disabled={busy} onClick={() => deleteLesson(l)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+            <div className="lesson-row">
+              <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => addLesson(w)}>
+                + Add lesson
+              </button>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
