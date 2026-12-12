@@ -11,6 +11,7 @@ import Header from "@/components/Header";
 import { DialogHost } from "@/lib/dialog";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://hasa-two.vercel.app"),
   title: "Hasa — sharpen what you learn",
   description: "Weekly lessons and honest quizzes for teachers and their classes.",
 };

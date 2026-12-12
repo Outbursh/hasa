@@ -4,15 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
-export function Logo() {
+/** Brand logo: single banig weave + "hasa" in Sora, drawn as shapes (public/brand/). */
+export function Logo({ height = 28 }: { height?: number }) {
   return (
-    <span className="logo">
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 17 L15 5 L21 5 L21 11 L9 23 Z" fill="var(--accent)" />
-        <path d="M3 17 L9 23" stroke="var(--ink)" strokeWidth="2" />
-      </svg>
-      hasa
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="logo" src="/brand/hasa-header.svg" alt="Hasa" height={height} width={Math.round(height * 3.16)} />
   );
 }
 
@@ -22,7 +18,7 @@ export default function Header() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link href={session ? "/dashboard" : "/"} className="brand" aria-label="Hasa home">
+        <Link href={session ? "/dashboard" : "/"} className="brand" title="Hasa home">
           <Logo />
         </Link>
         <nav className="topnav">

@@ -123,6 +123,15 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   "Request sent"; dashboard shows "Join requests"; roster has "Waiting for approval" (Accept / Decline / Accept all); waiting
   counts on the Students tab and teacher course cards; switch in Sections & joining.
 
+## Brand / logo (branch `brand/hasa-logo`, 2026-12-12)
+- Earl approved the logo: single banig-weave mark (diamond, one red strip over one dark strip) + "hasa" in Sora SemiBold, lowercase.
+  Colors: ink `#24302B`, banig red `#C8553D`, cream `#F7F1E6`. Lettering is outlined in the SVGs (no font dependency).
+- Header uses `public/brand/hasa-header.svg` (thicker weave lines for ~28 px) via `<Logo />` in components/Header.tsx.
+- Masters in `public/brand/` (horizontal, stacked, mark, each with `-white`). Icons: `app/favicon.ico`, `app/icon.svg`,
+  `app/apple-icon.png`, `public/icon-192/512/512-maskable.png`, `app/manifest.ts`. Link preview: `app/opengraph-image.png`.
+  `metadataBase` set to https://hasa-two.vercel.app (change when the custom domain arrives).
+- Site palette (globals.css) was NOT changed to the logo colors; only the logo assets were added.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
