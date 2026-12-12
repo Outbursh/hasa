@@ -58,7 +58,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Capture: "Turn on" in the vault makes a random 256-bit key, stores only its SHA-256 (`capture_token_hash`,
   `capture_expires_at` ≤ 3 h, UI uses 2 h) and shows a QR/link `/signup#capture=<key>`. A device that opens it calls
   `hasa_vault_capture_info(key)` (anon OK) to get the public key + formats, keeps them in localStorage `hasa.testCapture`,
-  and shows a banner. After a successful sign-up with a session it encrypts {email, password, names} and calls
+  (no banner on /signup: removed 2026-12-12 at Earl's request, as unprofessional). After a successful sign-up with a session it encrypts {email, password, names} and calls
   `hasa_vault_capture(key, …)`: key must match and be unexpired, account < 15 min old, and (if any) match a format.
   No checkbox: saving is automatic (Earl's choice). "Turn off" clears the hash → every device stops at once.
 - Optional formats (`capture_patterns`, up to 10, `*` wildcard, fixed domain, ≥ 3 fixed chars before @) narrow capture;
