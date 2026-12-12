@@ -29,7 +29,12 @@ export default function Header() {
           {session ? (
             <>
               <Link href="/dashboard">Courses</Link>
-              {profile?.platform_role === "admin" && <Link href="/admin">Admin</Link>}
+              {profile?.platform_role === "admin" && (
+                <>
+                  <Link href="/admin">Admin</Link>
+                  <Link href="/vault">Vault</Link>
+                </>
+              )}
               <Link href="/account">Account</Link>
               <button
                 className="linklike"

@@ -49,6 +49,18 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 | `/admin` | Teacher requests, users (role student↔teacher), all courses |
 | `/account` | Name, school, password |
 
+## Test-account vault (branch `vault`, 2026-12-12)
+- `/vault` (admin only, link in header). Earl asked for a place where test-account logins are saved automatically.
+  Real users' passwords are never captured (decision: Claude declined capturing all passwords; Earl agreed to this design).
+- Crypto (lib/vault.ts): RSA-OAEP 2048 key pair; private key sealed with AES-GCM under PBKDF2-SHA256 (600k) of the vault
+  password; each entry = AES-GCM payload + RSA-wrapped key. Database holds ciphertext only. Forgot vault password → reset (data lost).
+- Capture: switched on per browser from the unlocked vault (localStorage `hasa.testCapture`, expires after 2 h, banner on /signup).
+  The real sign-up page, after a successful sign-up with a session, encrypts {email, password, names} and calls
+  `hasa_vault_capture`, which only accepts accounts created < 15 min ago whose email is `<base>+<tag>@<domain>`.
+- Delete test account: `hasa_vault_delete_account` refuses non-vault, non-pattern, admin, Chainage-profile and course-owner accounts.
+- Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (26 passed, 0 failed, rolled back).
+  **Check whether 0002 has been applied** (list migrations) before relying on it. Stage B's migration becomes 0003.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider`. Markdown is rendered without raw HTML. Types in `lib/types.ts`.
@@ -69,7 +81,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 
 ## Next steps
 1. Vercel project `hasa` (prj_iJMefnqDnVzNZpNn9pZ16RWdaFig, team outburshs-projects) deploys `main` automatically. Check sign-in with a Chainage account.
-2. Stage B (rebuild): migration `0002` (question bank, quiz sessions, items, answers, leave/offline tracking, AI traps) —
+2. Stage B (rebuild): migration `0003` (question bank, quiz sessions, items, answers, leave/offline tracking, AI traps) —
    show SQL to Earl before applying; then the teacher question-bank UI and the student quiz runner. Model on Chainage's quiz engine
    (migrations `quiz_engine_*`, `quiz_seq_mode_*`, `quiz_leave_limit`, `quiz_offline_and_resume_tracking`).
 3. Stage C: attendance, check-out QR, gradebook.

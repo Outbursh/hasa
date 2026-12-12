@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
+import { emailMatches, getCapture, sealEntry, type CaptureState } from "@/lib/vault";
 
 function SignupForm() {
   const router = useRouter();
@@ -20,9 +21,16 @@ function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Test capture: only on a browser where the admin switched it on in the vault (expires by itself).
+  const [capture, setCaptureState] = useState<CaptureState | null>(null);
+  const holdRedirect = useRef(false);
 
   useEffect(() => {
-    if (!loading && session) router.replace(next);
+    setCaptureState(getCapture());
+  }, []);
+
+  useEffect(() => {
+    if (!loading && session && !holdRedirect.current) router.replace(next);
   }, [loading, session, next, router]);
 
   async function submit(e: React.FormEvent) {
@@ -35,9 +43,13 @@ function SignupForm() {
     const firstName = first.trim();
     const lastName = last.trim();
     if (!firstName || !lastName) return setError("Please enter your first and last name.");
+    const cleanEmail = email.trim().toLowerCase();
+    const cap = getCapture();
+    const willCapture = !!cap && emailMatches(cleanEmail, cap.base);
     setBusy(true);
+    holdRedirect.current = willCapture;
     const { data, error: err } = await supabase().auth.signUp({
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       password,
       options: {
         // app: "hasa" keeps this account out of Chainage's own student list.
@@ -45,6 +57,7 @@ function SignupForm() {
         emailRedirectTo: `${window.location.origin}/login`,
       },
     });
+    if (err || !data.session || !willCapture) holdRedirect.current = false;
     setBusy(false);
     if (err) {
       if (err.message.toLowerCase().includes("already registered")) {
@@ -56,6 +69,34 @@ function SignupForm() {
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
       return setError("An account with this email already exists. Sign in instead (Chainage accounts work too).");
     }
+    if (data.session && willCapture && cap) {
+      setBusy(true);
+      let saved = false;
+      try {
+        const sealed = await sealEntry(cap.publicKey, {
+          email: cleanEmail,
+          password,
+          first_name: firstName,
+          last_name: lastName,
+          created_at: new Date().toISOString(),
+        });
+        const { data: ok, error: capErr } = await supabase().rpc("hasa_vault_capture", {
+          p_wrapped_key: sealed.wrapped_key,
+          p_iv: sealed.iv,
+          p_ciphertext: sealed.ciphertext,
+        });
+        saved = !capErr && ok === true;
+      } catch {
+        saved = false;
+      }
+      setBusy(false);
+      setInfo(saved ? "Test account created and saved to your vault." : "Test account created, but it couldn't be saved to the vault. Note the login yourself.");
+      setTimeout(() => {
+        holdRedirect.current = false;
+        router.replace(next);
+      }, saved ? 1200 : 4000);
+      return;
+    }
     if (data.session) router.replace(next);
     else setInfo("Account created. Check your email to confirm it, then sign in.");
   }
@@ -64,6 +105,12 @@ function SignupForm() {
     <div className="narrow card">
       <h1>Create your account</h1>
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
+      {capture && (
+        <div className="notice info small">
+          <strong>Test capture is on in this browser</strong> until {new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Accounts
+          with emails like <code>{capture.base.replace("@", "+test1@")}</code> are saved to your vault. Other emails are not saved.
+        </div>
+      )}
       <form onSubmit={submit}>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
