@@ -131,13 +131,6 @@ function SignupForm() {
     <div className="narrow card">
       <h1>Create your account</h1>
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
-      {capture && (
-        <div className="notice info small">
-          <strong>Test capture is on in this browser</strong> until{" "}
-          {new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. New accounts made here
-          {capture.patterns.length ? " with your test email formats" : ""} are saved to your vault automatically.
-        </div>
-      )}
       {captureNote && <div className="notice bad small">{captureNote}</div>}
       <form onSubmit={submit}>
         <div className="row" style={{ alignItems: "flex-start" }}>
