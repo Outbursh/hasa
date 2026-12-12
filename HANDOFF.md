@@ -182,3 +182,18 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - `hasa_touch` has no fixed search_path; 0001's helper functions (`hasa_is_admin`, `hasa_join_course`, …) are executable by
   `anon` because 0001 didn't revoke the default grant (they check `auth.uid()` inside, so anon gets nothing). Check whether a
   small hardening migration (revoke from anon, set search_path) should be bundled with Stage B — show Earl first.
+
+## Stage C — Gradebook (branch `gradebook`, 2026-12-13, NOT YET APPLIED)
+- Full gradebook: quiz scores + manual marks → component → term → final grade. Earl: a **missed quiz is excused**
+  (excluded from the component's quiz average, not counted 0).
+- Migration `supabase/migrations/0007_hasa_gradebook.sql` (dry run `supabase/tests/0007_gradebook_dryrun.sql`). **Not applied to
+  ryanmyywhrcdgdbdzwup yet — needs Earl's go** (shared Chainage production). State when written: 1 course, 0 quizzes, 0 grades.
+  1. Stable `id` on each grading term/component (optional+unique in `hasa_grading_ok`); back-fills the one existing course.
+  2. `hasa_quizzes.component_id` — which component a quiz feeds (null = ungraded practice).
+  3. `hasa_grades` (course,user,component_id,score 0..100) — teacher's manual/override marks; teacher-only RLS.
+  4. `hasa_gradebook(course)` (SECURITY DEFINER, teacher-guarded): per active student per component → manual_score,
+     quiz_avg (best finalized attempt per quiz, missed excused), effective (manual wins). Term/final composed on the client.
+- **Still to build after the migration is approved+applied:** grading ids in the editor (`lib/grading.ts` ensureIds +
+  `components/course/GradingTab.tsx`), a component picker on each quiz (`components/course/QuizzesTab.tsx`, writes component_id),
+  client term/final math (`lib/grading.ts`), and the teacher **Gradebook** course tab (rows=students, cells=components by
+  term, quiz cells read-only, manual cells editable, term+final columns, CSV). Then re-run the dry run against live (rolled back).
