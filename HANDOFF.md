@@ -50,18 +50,23 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 | `/account` | Name, school, password |
 
 ## Test-account vault (branch `vault`, 2026-12-12)
-- `/vault` (admin only, link in header). Earl asked for a place where test-account logins are saved automatically.
-  Real users' passwords are never captured (decision: Claude declined capturing all passwords; Earl agreed to this design).
+- `/vault` (admin only, link in header). Earl asked for test-account logins to be saved automatically, from the real
+  sign-up flow, on several devices (responsive testing), with random emails. Real users' passwords are never captured
+  (Claude declined capturing all passwords; Earl agreed to this design).
 - Crypto (lib/vault.ts): RSA-OAEP 2048 key pair; private key sealed with AES-GCM under PBKDF2-SHA256 (600k) of the vault
   password; each entry = AES-GCM payload + RSA-wrapped key. Database holds ciphertext only. Forgot vault password → reset (data lost).
-- Capture: switched on per browser from the unlocked vault (localStorage `hasa.testCapture`, expires after 2 h, banner on /signup).
-  The real sign-up page, after a successful sign-up with a session, encrypts {email, password, names} and calls
-  `hasa_vault_capture`, which only accepts accounts created < 15 min ago whose email matches one of the owner's
-  **capture formats** (`capture_patterns`, up to 10, set on /vault; `*` = one or more chars; fixed domain; ≥ 3 fixed
-  chars before @; rule enforced by `hasa_vault_pattern_ok` in a check constraint and mirrored in `lib/vault.ts`).
-- Delete test account: `hasa_vault_delete_account` refuses non-vault, non-matching, admin, Chainage-profile and course-owner accounts.
-- Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (36 passed, 0 failed, rolled back; app-side matcher 15/15 on the same cases).
-  **Check whether 0002 has been applied** (list migrations) before relying on it. Stage B's migration becomes 0003.
+- Capture: "Turn on" in the vault makes a random 256-bit key, stores only its SHA-256 (`capture_token_hash`,
+  `capture_expires_at` ≤ 3 h, UI uses 2 h) and shows a QR/link `/signup#capture=<key>`. A device that opens it calls
+  `hasa_vault_capture_info(key)` (anon OK) to get the public key + formats, keeps them in localStorage `hasa.testCapture`,
+  and shows a banner. After a successful sign-up with a session it encrypts {email, password, names} and calls
+  `hasa_vault_capture(key, …)`: key must match and be unexpired, account < 15 min old, and (if any) match a format.
+  No checkbox: saving is automatic (Earl's choice). "Turn off" clears the hash → every device stops at once.
+- Optional formats (`capture_patterns`, up to 10, `*` wildcard, fixed domain, ≥ 3 fixed chars before @) narrow capture;
+  empty = any email. Rule in `hasa_vault_pattern_ok` (check constraint), mirrored in `lib/vault.ts`.
+- Delete test account: `hasa_vault_delete_account` only for vault entries; refuses admins, Chainage-profile and course-owner accounts.
+- Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (45 passed, 0 failed,
+  rolled back). Browser/DB SHA-256 checked identical. **Check whether 0002 has been applied** (list migrations) before relying on it.
+  Stage B's migration becomes 0003.
 
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |

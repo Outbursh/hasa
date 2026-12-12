@@ -1,21 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import {
   CAPTURE_HOURS,
   MAX_PATTERNS,
+  captureLink,
   clearCapture,
   createVaultKeys,
   emailMatches,
   exampleFor,
   getCapture,
+  newCaptureToken,
   nextAlias,
   patternProblem,
   openEntry,
   setCapture,
+  sha256Hex,
   unlockVault,
   type CaptureState,
   type CapturedLogin,
@@ -70,11 +74,6 @@ function parseFormats(text: string): string[] {
   return [...new Set(text.split(/[\n,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
 }
 
-function defaultFormat(email: string | null): string {
-  const [l, d] = (email ?? "").toLowerCase().split("@");
-  return l && d ? `${l.split("+")[0]}+*@${d}` : "";
-}
-
 /** Text box with one format per line, live checks and a "try an email" tester. */
 function FormatsEditor({ text, onText }: { text: string; onText: (t: string) => void }) {
   const [tryEmail, setTryEmail] = useState("");
@@ -82,10 +81,10 @@ function FormatsEditor({ text, onText }: { text: string; onText: (t: string) => 
   const problems = list.map((p) => ({ p, why: patternProblem(p) }));
   return (
     <div>
-      <label>Test email formats</label>
+      <label>Test email formats (optional)</label>
       <textarea style={{ minHeight: "5.5rem" }} value={text} onChange={(e) => onText(e.target.value)} placeholder={"sotoearl+*@gmail.com\nteacher*@soto.io"} />
       <div className="hint">
-        One per line, up to {MAX_PATTERNS}. <code>*</code> stands for any text (at least one character). The domain after <code>@</code> must be fixed, and at
+        Leave empty to save <strong>any</strong> email made while capture is on. Or narrow it: one per line, up to {MAX_PATTERNS}. <code>*</code> stands for any text (at least one character). The domain after <code>@</code> must be fixed, and at
         least 3 fixed characters must come before the <code>@</code>.
       </div>
       {problems.map(({ p, why }) => (
@@ -108,7 +107,6 @@ function FormatsEditor({ text, onText }: { text: string; onText: (t: string) => 
 
 function formatsError(text: string): string | null {
   const list = parseFormats(text);
-  if (!list.length) return "Add at least one test email format.";
   if (list.length > MAX_PATTERNS) return `Keep ${MAX_PATTERNS} formats or fewer.`;
   const bad = list.find((p) => patternProblem(p));
   return bad ? `Fix the format ${bad}: ${patternProblem(bad)}` : null;
@@ -132,7 +130,8 @@ function Vault() {
   // setup / unlock forms
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
-  const [formats, setFormats] = useState(defaultFormat(me.email));
+  const [formats, setFormats] = useState("");
+  const [qr, setQr] = useState<string | null>(null);
 
   const lock = useCallback(() => {
     keyRef.current = null;
@@ -146,7 +145,7 @@ function Vault() {
     const { data, error: err } = await supabase().from("hasa_vault_config").select("*").maybeSingle();
     if (err) setError(friendlyError(err));
     setCfg((data as VaultConfig | null) ?? null);
-    if (data?.capture_patterns?.length) setFormats((data.capture_patterns as string[]).join("\n"));
+    setFormats(((data?.capture_patterns as string[] | undefined) ?? []).join("\n"));
     setLoading(false);
   }, []);
 
@@ -243,22 +242,62 @@ function Vault() {
     setError(null);
     await loadConfig();
     const cur = getCapture();
-    if (cur && cfg) setCaptureUi(setCapture(cfg.public_key, list, cur.expiresAt));
+    if (cur) setCaptureUi(setCapture({ ...cur, patterns: list }));
     setMsg("Test email formats saved.");
   }
 
-  function captureOn() {
-    if (!cfg?.capture_patterns?.length) return setError("Save at least one test email format first.");
-    const s = setCapture(cfg.public_key, cfg.capture_patterns);
-    if (!s) return setError("This browser blocks local storage, so capture can't be switched on here.");
-    setCaptureUi(s);
-    setMsg(`Test capture is on in this browser for ${CAPTURE_HOURS} hours.`);
+  // Capture is on when the database holds an unexpired key hash. This browser shows the QR only if it made the key.
+  const captureOnInDb = !!cfg?.capture_token_hash && !!cfg?.capture_expires_at && Date.parse(cfg.capture_expires_at) > Date.now();
+
+  async function captureOn() {
+    if (!cfg || busy) return;
+    if (captureOnInDb && !window.confirm("Make a new capture key? Devices using the old QR/link stop saving accounts.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const token = newCaptureToken();
+      const expires = new Date(Date.now() + CAPTURE_HOURS * 3600_000);
+      const { error: err } = await supabase()
+        .from("hasa_vault_config")
+        .update({ capture_token_hash: await sha256Hex(token), capture_expires_at: expires.toISOString() })
+        .eq("id", 1);
+      if (err) throw err;
+      const s = setCapture({ token, publicKey: cfg.public_key, patterns: cfg.capture_patterns ?? [], expiresAt: expires.getTime() });
+      setCaptureUi(s);
+      await loadConfig();
+      setMsg(`Test capture is on for ${CAPTURE_HOURS} hours. Scan the QR code on each device you test with.`);
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+    setBusy(false);
   }
-  function captureOff() {
+
+  async function captureOff() {
+    if (busy) return;
+    setBusy(true);
+    const { error: err } = await supabase().from("hasa_vault_config").update({ capture_token_hash: null, capture_expires_at: null }).eq("id", 1);
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
     clearCapture();
     setCaptureUi(null);
-    setMsg("Test capture is off.");
+    await loadConfig();
+    setMsg("Test capture is off on every device.");
   }
+
+  const link = capture && captureOnInDb && typeof window !== "undefined" ? captureLink(window.location.origin, capture.token) : null;
+  useEffect(() => {
+    let active = true;
+    if (!link) {
+      setQr(null);
+      return;
+    }
+    QRCode.toDataURL(link, { margin: 1, width: 240, errorCorrectionLevel: "M" })
+      .then((u) => active && setQr(u))
+      .catch(() => active && setQr(null));
+    return () => {
+      active = false;
+    };
+  }, [link]);
 
   async function saveLabel(row: Opened, label: string) {
     if ((row.label ?? "") === label) return;
@@ -315,7 +354,7 @@ function Vault() {
       <h1>Test-account vault</h1>
       <p className="muted small">
         Only you can open this page. Logins are encrypted in your browser with your vault password, so the database never holds them
-        in readable form. Only accounts whose email matches your test formats are saved; real students&apos; passwords never are.
+        in readable form. Only new accounts made on devices that scanned your capture QR are saved; real students&apos; passwords never are.
       </p>
       {error && <div className="notice bad">{error}</div>}
       {msg && <div className="notice ok">{msg}</div>}
@@ -356,26 +395,52 @@ function Vault() {
               Forgot it? Reset vault…
             </button>
           </div>
-          <p className="hint mt">Test capture on this browser: {capture ? `on until ${new Date(capture.expiresAt).toLocaleTimeString()}` : "off"}.</p>
+          <p className="hint mt">Test capture: {cfg.capture_expires_at && Date.parse(cfg.capture_expires_at) > Date.now() ? `on until ${new Date(cfg.capture_expires_at).toLocaleTimeString()}` : "off"}.</p>
         </form>
       ) : (
         <>
           <section className="card">
             <div className="spread">
               <h2 style={{ margin: 0 }}>Test capture</h2>
-              <span className={`pill ${capture ? "on" : ""}`}>{capture ? `On until ${new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Off"}</span>
+              <span className={`pill ${captureOnInDb ? "on" : ""}`}>
+                {captureOnInDb ? `On until ${new Date(cfg.capture_expires_at!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Off"}
+              </span>
             </div>
             <p className="small muted mt">
-              While it&apos;s on, accounts created on the normal sign-up page <strong>in this browser</strong> with a <code>+tag</code> email are saved here
-              automatically if their email matches one of your formats. It turns itself off after {CAPTURE_HOURS} hours.
+              While it&apos;s on, every new account made on the normal sign-up page of a device that opened your capture QR/link is saved here
+              automatically{cfg.capture_patterns?.length ? " (only emails matching your formats)" : ", whatever the email"}. It turns itself off after{" "}
+              {CAPTURE_HOURS} hours, and <strong>Turn off</strong> stops every device at once.
             </p>
-            <div className="row">
-              {capture ? (
-                <button className="btn btn-ghost btn-small" onClick={captureOff}>
-                  Turn off
-                </button>
+            {captureOnInDb && link && (
+              <div className="row mt" style={{ alignItems: "flex-start" }}>
+                {qr && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR code that turns on test capture on another device" width={180} height={180} style={{ borderRadius: 8, background: "#fff" }} />
+                )}
+                <div style={{ flex: "1 1 220px" }}>
+                  <p className="small" style={{ marginTop: 0 }}>
+                    Scan this on each phone, tablet or laptop you test with. It opens Hasa&apos;s sign-up page with capture on. Treat it like a temporary
+                    password: anyone with it can save new accounts into your vault until it expires.
+                  </p>
+                  <CopyButton text={link} label="Copy link" />
+                </div>
+              </div>
+            )}
+            {captureOnInDb && !link && (
+              <div className="notice info small">Capture was turned on from another device, so its QR code is shown there. Make a new key to get a QR here.</div>
+            )}
+            <div className="row mt">
+              {captureOnInDb ? (
+                <>
+                  <button className="btn btn-ghost btn-small" onClick={captureOff} disabled={busy}>
+                    Turn off
+                  </button>
+                  <button className="btn btn-ghost btn-small" onClick={captureOn} disabled={busy}>
+                    New key
+                  </button>
+                </>
               ) : (
-                <button className="btn btn-accent btn-small" onClick={captureOn}>
+                <button className="btn btn-accent btn-small" onClick={captureOn} disabled={busy}>
                   Turn on for {CAPTURE_HOURS} hours
                 </button>
               )}
@@ -387,7 +452,7 @@ function Vault() {
               <div className="notice info small mt">
                 Next free test email: <code>{suggestion}</code> <CopyButton text={suggestion} />
                 <div className="mt" style={{ marginTop: ".4rem" }}>
-                  To make one: sign out, open <strong>Create account</strong>, use that email, then sign back in as yourself.
+                  On this device: sign out, open <strong>Create account</strong>, then sign back in as yourself. On other devices just scan the QR.
                 </div>
               </div>
             )}
@@ -406,7 +471,7 @@ function Vault() {
                 Refresh
               </button>
             </div>
-            {!entries.length && <p className="muted">Nothing saved yet. Turn on test capture, then create an account with a +test email.</p>}
+            {!entries.length && <p className="muted">Nothing saved yet. Turn on test capture, scan the QR on a device, and create an account there.</p>}
             {entries.map((r) => (
               <div key={r.id} className="card" style={{ marginTop: ".8rem" }}>
                 <div className="spread">

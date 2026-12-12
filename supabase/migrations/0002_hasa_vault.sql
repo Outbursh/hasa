@@ -2,23 +2,25 @@
 -- Target: Supabase project ryanmyywhrcdgdbdzwup (shared with Chainage production). Chainage tables are not touched.
 --
 -- What it stores: logins of TEST accounts made through the normal sign-up page while "test capture" is on
--- in the admin's browser. Passwords are encrypted in that browser with the vault's public key before they
+-- in the admin's browser (any email, including random ones). Passwords are encrypted in that browser with the vault's public key before they
 -- are sent; the database only ever holds ciphertext. The private key is itself encrypted with the admin's
 -- vault password (PBKDF2 + AES-GCM), so nobody without that password can read an entry.
 --
 -- Safeguards in the database (not just the app):
 --   * Only the vault owner (an admin) can read, edit or delete vault rows (RLS).
---   * Nobody can insert rows directly; capture goes through hasa_vault_capture(), which only accepts
---     an account created in the last 15 minutes whose email matches one of the owner's capture formats.
---   * Capture formats (up to 10) are set by the owner, with * as a wildcard for one or more characters,
---     e.g. sotoearl+*@gmail.com, teacher*@soto.io. Each format needs a fixed domain (no * after @) and at least
---     3 fixed characters before the @, so a format can't match "everyone at gmail.com".
---   * hasa_vault_delete_account() deletes only accounts that are in the vault, match a format, are not
---     admins, have no Chainage profile and own no Hasa course.
+--   * Nobody can insert rows directly; capture goes through hasa_vault_capture(), which requires the secret
+--     capture key that only the admin's browser holds (random, 2 hours, stored here only as a SHA-256 hash),
+--     and only accepts an account created in the last 15 minutes. Students' devices never have the key.
+--   * Optional capture formats (up to 10) narrow it further, with * as a wildcard for one or more characters,
+--     e.g. sotoearl+*@gmail.com. Empty = any email. Each format needs a fixed domain and >= 3 fixed characters
+--     before the @.
+--   * hasa_vault_delete_account() deletes only accounts that are in the vault, are not admins, have no
+--     Chainage profile and own no Hasa course.
 --
 -- Rollback (removes the vault and every saved entry; test accounts themselves stay):
 --   drop function if exists public.hasa_vault_delete_account(uuid);
---   drop function if exists public.hasa_vault_capture(text, text, text);
+--   drop function if exists public.hasa_vault_capture(text, text, text, text);
+--   drop function if exists public.hasa_vault_capture_info(text);
 --   drop function if exists public.hasa_vault_email_ok(text, text[]);
 --   drop function if exists public.hasa_vault_patterns_ok(text[]);
 --   drop function if exists public.hasa_vault_pattern_ok(text);
@@ -50,6 +52,8 @@ create table if not exists public.hasa_vault_config (
   iv text not null check (length(iv) between 12 and 64),
   iterations int not null check (iterations between 100000 and 5000000),
   capture_patterns text[] not null default '{}' check (public.hasa_vault_patterns_ok(capture_patterns)),
+  capture_token_hash text check (capture_token_hash is null or capture_token_hash ~ '^[0-9a-f]{64}$'),
+  capture_expires_at timestamptz check (capture_expires_at is null or capture_expires_at <= now() + interval '3 hours'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -110,20 +114,37 @@ create policy hasa_vault_entries_delete on public.hasa_vault_entries for delete 
 
 revoke all on public.hasa_vault_config, public.hasa_vault_entries from anon;
 
--- Called by the sign-up page, as the brand-new account, right after sign-up while capture is on.
-create or replace function public.hasa_vault_capture(p_wrapped_key text, p_iv text, p_ciphertext text) returns boolean
+-- Called by a sign-up page opened from the capture QR/link: returns what it needs to encrypt (public key, formats,
+-- expiry) only when the key is right and not expired. The public key is not secret; the check just keeps the
+-- vault's existence and formats private.
+create or replace function public.hasa_vault_capture_info(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare c public.hasa_vault_config;
+begin
+  if p_token is null or length(p_token) not between 32 and 128 then return null; end if;
+  select * into c from public.hasa_vault_config where id = 1;
+  if not found or c.capture_token_hash is null or c.capture_expires_at is null or c.capture_expires_at < now() then return null; end if;
+  if encode(sha256(convert_to(p_token, 'UTF8')), 'hex') <> c.capture_token_hash then return null; end if;
+  return jsonb_build_object('public_key', c.public_key, 'patterns', to_jsonb(c.capture_patterns), 'expires_at', c.capture_expires_at);
+end $$;
+
+-- Called by the sign-up page, as the brand-new account, right after sign-up while capture is on in the admin's browser.
+create or replace function public.hasa_vault_capture(p_token text, p_wrapped_key text, p_iv text, p_ciphertext text) returns boolean
 language plpgsql security definer set search_path = public as $$
-declare v_patterns text[]; v_email text; v_created timestamptz;
+declare c public.hasa_vault_config; v_email text; v_created timestamptz;
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
-  if p_wrapped_key is null or p_iv is null or p_ciphertext is null
+  if p_token is null or length(p_token) not between 32 and 128
+     or p_wrapped_key is null or p_iv is null or p_ciphertext is null
      or length(p_wrapped_key) > 2000 or length(p_iv) > 64 or length(p_ciphertext) > 4000 then
     raise exception 'invalid_payload';
   end if;
-  select capture_patterns into v_patterns from public.hasa_vault_config where id = 1;
+  select * into c from public.hasa_vault_config where id = 1;
+  if not found or c.capture_token_hash is null or c.capture_expires_at is null or c.capture_expires_at < now() then return false; end if;
+  if encode(sha256(convert_to(p_token, 'UTF8')), 'hex') <> c.capture_token_hash then return false; end if;
   select email, created_at into v_email, v_created from auth.users where id = auth.uid();
-  if v_patterns is null or not public.hasa_vault_email_ok(v_email, v_patterns) then return false; end if;
   if v_created < now() - interval '15 minutes' then return false; end if;
+  if cardinality(c.capture_patterns) > 0 and not public.hasa_vault_email_ok(v_email, c.capture_patterns) then return false; end if;
   insert into public.hasa_vault_entries (user_id, email, wrapped_key, iv, ciphertext)
   values (auth.uid(), lower(v_email), p_wrapped_key, p_iv, p_ciphertext)
   on conflict (user_id) do nothing;
@@ -132,14 +153,10 @@ end $$;
 
 create or replace function public.hasa_vault_delete_account(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_patterns text[]; v_email text;
 begin
   if not public.hasa_is_vault_owner() then raise exception 'not_allowed'; end if;
   if p_user = auth.uid() then raise exception 'not_allowed'; end if;
   if not exists (select 1 from public.hasa_vault_entries where user_id = p_user) then raise exception 'not_in_vault'; end if;
-  select capture_patterns into v_patterns from public.hasa_vault_config where id = 1;
-  select email into v_email from auth.users where id = p_user;
-  if not public.hasa_vault_email_ok(v_email, v_patterns) then raise exception 'not_a_test_account'; end if;
   if exists (select 1 from public.hasa_profiles where id = p_user and platform_role = 'admin') then raise exception 'not_a_test_account'; end if;
   if exists (select 1 from public.profiles where id = p_user) then raise exception 'has_chainage_profile'; end if;
   if exists (select 1 from public.hasa_courses where owner_id = p_user) then raise exception 'owns_courses'; end if;
@@ -147,9 +164,11 @@ begin
   delete from auth.users where id = p_user;
 end $$;
 
-revoke all on function public.hasa_vault_capture(text, text, text) from public, anon;
+revoke all on function public.hasa_vault_capture(text, text, text, text) from public, anon;
 revoke all on function public.hasa_vault_delete_account(uuid) from public, anon;
 revoke all on function public.hasa_is_vault_owner() from public, anon;
-grant execute on function public.hasa_vault_capture(text, text, text) to authenticated;
+grant execute on function public.hasa_vault_capture(text, text, text, text) to authenticated;
+revoke all on function public.hasa_vault_capture_info(text) from public;
+grant execute on function public.hasa_vault_capture_info(text) to anon, authenticated;
 grant execute on function public.hasa_vault_delete_account(uuid) to authenticated;
 grant execute on function public.hasa_is_vault_owner() to authenticated;

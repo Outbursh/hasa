@@ -30,6 +30,8 @@ export interface VaultConfig {
   iv: string;
   iterations: number;
   capture_patterns: string[];
+  capture_token_hash: string | null;
+  capture_expires_at: string | null;
 }
 
 export interface CapturedLogin {
@@ -119,11 +121,12 @@ export function emailMatches(email: string, patterns: string[] | null | undefine
   });
 }
 
-// ---- Test capture switch: lives only in this browser's storage and turns itself off. ----
+// ---- Test capture on a device: the secret capture key (from the vault's QR/link) lives only in this browser. ----
 const CAPTURE_KEY = "hasa.testCapture";
 export const CAPTURE_HOURS = 2;
 
 export interface CaptureState {
+  token: string;
   publicKey: string;
   patterns: string[];
   expiresAt: number;
@@ -134,7 +137,7 @@ export function getCapture(): CaptureState | null {
     const raw = window.localStorage.getItem(CAPTURE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as CaptureState;
-    if (!s.publicKey || !Array.isArray(s.patterns) || !s.patterns.length || !s.expiresAt || Date.now() > s.expiresAt) {
+    if (!s.token || !s.publicKey || !Array.isArray(s.patterns) || !s.expiresAt || Date.now() > s.expiresAt) {
       window.localStorage.removeItem(CAPTURE_KEY);
       return null;
     }
@@ -144,8 +147,7 @@ export function getCapture(): CaptureState | null {
   }
 }
 
-export function setCapture(publicKey: string, patterns: string[], keepExpiry?: number): CaptureState | null {
-  const s: CaptureState = { publicKey, patterns, expiresAt: keepExpiry ?? Date.now() + CAPTURE_HOURS * 3600_000 };
+export function setCapture(s: CaptureState): CaptureState | null {
   try {
     window.localStorage.setItem(CAPTURE_KEY, JSON.stringify(s));
     return s;
@@ -160,6 +162,22 @@ export function clearCapture() {
   } catch {
     /* storage unavailable */
   }
+}
+
+/** A random capture key (256 bits, URL-safe). */
+export function newCaptureToken(): string {
+  return b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** SHA-256 hex, the form the database stores (it never sees the key itself until a device uses it). */
+export async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The link the QR code opens: the key is after # so browsers never send it to a server. */
+export function captureLink(origin: string, token: string): string {
+  return `${origin}/signup#capture=${token}`;
 }
 
 /** An example email for a format, e.g. sotoearl+*@gmail.com → sotoearl+test1@gmail.com. */

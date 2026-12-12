@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
-import { emailMatches, exampleFor, getCapture, sealEntry, type CaptureState } from "@/lib/vault";
+import { emailMatches, getCapture, sealEntry, setCapture, type CaptureState } from "@/lib/vault";
 
 function SignupForm() {
   const router = useRouter();
@@ -25,8 +25,29 @@ function SignupForm() {
   const [capture, setCaptureState] = useState<CaptureState | null>(null);
   const holdRedirect = useRef(false);
 
+  const [captureNote, setCaptureNote] = useState<string | null>(null);
+
+  // Opened from the vault's QR/link: #capture=<key>. Check the key, keep it in this browser, then hide it from the address bar.
   useEffect(() => {
-    setCaptureState(getCapture());
+    let active = true;
+    (async () => {
+      const m = window.location.hash.match(/capture=([A-Za-z0-9_-]{32,128})/);
+      if (m) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        const { data, error: err } = await supabase().rpc("hasa_vault_capture_info", { p_token: m[1] });
+        if (!active) return;
+        const info = data as { public_key: string; patterns: string[]; expires_at: string } | null;
+        if (!err && info?.public_key) {
+          setCapture({ token: m[1], publicKey: info.public_key, patterns: info.patterns ?? [], expiresAt: Date.parse(info.expires_at) });
+        } else {
+          setCaptureNote("This test capture link has expired or was turned off. Accounts made here won't be saved to the vault.");
+        }
+      }
+      if (active) setCaptureState(getCapture());
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -45,7 +66,7 @@ function SignupForm() {
     if (!firstName || !lastName) return setError("Please enter your first and last name.");
     const cleanEmail = email.trim().toLowerCase();
     const cap = getCapture();
-    const willCapture = !!cap && emailMatches(cleanEmail, cap.patterns);
+    const willCapture = !!cap && (cap.patterns.length === 0 || emailMatches(cleanEmail, cap.patterns));
     setBusy(true);
     holdRedirect.current = willCapture;
     const { data, error: err } = await supabase().auth.signUp({
@@ -81,6 +102,7 @@ function SignupForm() {
           created_at: new Date().toISOString(),
         });
         const { data: ok, error: capErr } = await supabase().rpc("hasa_vault_capture", {
+          p_token: cap.token,
           p_wrapped_key: sealed.wrapped_key,
           p_iv: sealed.iv,
           p_ciphertext: sealed.ciphertext,
@@ -90,7 +112,11 @@ function SignupForm() {
         saved = false;
       }
       setBusy(false);
-      setInfo(saved ? "Test account created and saved to your vault." : "Test account created, but it couldn't be saved to the vault. Note the login yourself.");
+      setInfo(
+        saved
+          ? "Test account created and saved to your vault."
+          : "Test account created, but it couldn't be saved to the vault (capture may have been turned off). Note the login yourself.",
+      );
       setTimeout(() => {
         holdRedirect.current = false;
         router.replace(next);
@@ -107,10 +133,12 @@ function SignupForm() {
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
       {capture && (
         <div className="notice info small">
-          <strong>Test capture is on in this browser</strong> until {new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Accounts
-          with emails in your test formats (e.g. <code>{exampleFor(capture.patterns[0])}</code>) are saved to your vault. Other emails are not saved.
+          <strong>Test capture is on in this browser</strong> until{" "}
+          {new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. New accounts made here
+          {capture.patterns.length ? " with your test email formats" : ""} are saved to your vault automatically.
         </div>
       )}
+      {captureNote && <div className="notice bad small">{captureNote}</div>}
       <form onSubmit={submit}>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
