@@ -24,6 +24,7 @@ export interface Course {
   archived: boolean;
   created_at: string;
   grading?: Grading;
+  join_approval?: boolean;
 }
 
 export interface GradingComponent {

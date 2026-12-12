@@ -32,6 +32,7 @@ function CoursePage() {
   const { profile } = useAuth();
   const [course, setCourse] = useState<Course | null>(null);
   const [isTeacher, setIsTeacher] = useState(false);
+  const [waiting, setWaiting] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const initial = (params.get("tab") as Tab) || "content";
@@ -46,6 +47,10 @@ function CoursePage() {
     if (c.error) setError(friendlyError(c.error));
     setCourse((c.data as Course | null) ?? null);
     setIsTeacher(t.data === true);
+    if (t.data === true) {
+      const p = await sb.from("hasa_enrollments").select("user_id", { count: "exact", head: true }).eq("course_id", id).eq("status", "pending");
+      setWaiting(p.count ?? 0);
+    }
     setLoading(false);
   }, [id]);
 
@@ -92,13 +97,14 @@ function CoursePage() {
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => choose(t.id)}>
                 {t.label}
+                {t.id === "roster" && waiting > 0 && <span className="pill warn" style={{ marginLeft: ".35rem" }}>{waiting}</span>}
               </button>
             ))}
           </div>
           {tab === "content" && <ContentTab course={course} />}
           {tab === "bank" && <QuestionBankTab course={course} />}
           {tab === "quizzes" && <QuizzesTab course={course} />}
-          {tab === "roster" && <RosterTab course={course} />}
+          {tab === "roster" && <RosterTab course={course} onChange={load} />}
           {tab === "grading" && <GradingTab course={course} onChange={load} />}
           {tab === "settings" && <SettingsTab course={course} onChange={load} isOwner={course.owner_id === profile?.id || profile?.platform_role === "admin"} />}
           {tab === "student" && (

@@ -12,18 +12,30 @@ interface Enrolled {
   section_id: string | null;
   course: Course | null;
 }
+interface JoinRequest {
+  course_id: string;
+  code: string;
+  title: string;
+  teacher: string | null;
+  section: string | null;
+  status: "pending" | "declined";
+  requested_at: string;
+}
 interface TeacherRequest {
   status: "pending" | "approved" | "declined";
   school: string;
   created_at: string;
 }
 
-function CourseCard({ c, badge }: { c: Course; badge?: string }) {
+function CourseCard({ c, badge, waiting = 0 }: { c: Course; badge?: string; waiting?: number }) {
   return (
     <Link className="card" href={`/c/${c.id}`}>
       <div className="spread">
         <span className="course-code">{c.code}</span>
-        {c.archived ? <span className="pill">Archived</span> : badge ? <span className="pill on">{badge}</span> : null}
+        <span className="row" style={{ gap: ".3rem" }}>
+          {waiting > 0 && <span className="pill warn">{waiting} waiting</span>}
+          {c.archived ? <span className="pill">Archived</span> : badge ? <span className="pill on">{badge}</span> : null}
+        </span>
       </div>
       <h3 className="mt" style={{ marginTop: ".4rem" }}>
         {c.title}
@@ -43,6 +55,8 @@ function Dashboard() {
   const [teaching, setTeaching] = useState<Course[]>([]);
   const [enrolled, setEnrolled] = useState<Course[]>([]);
   const [request, setRequest] = useState<TeacherRequest | null>(null);
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [waitingBy, setWaitingBy] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -60,18 +74,26 @@ function Dashboard() {
     setLoading(true);
     setError(null);
     const sb = supabase();
-    const [staff, owned, enr, treq] = await Promise.all([
+    const [staff, owned, enr, treq, jr] = await Promise.all([
       sb.from("hasa_course_staff").select("course:hasa_courses(*)").eq("user_id", me.id),
       sb.from("hasa_courses").select("*").eq("owner_id", me.id).order("created_at", { ascending: false }),
       sb.from("hasa_enrollments").select("section_id, course:hasa_courses(*)").eq("user_id", me.id).eq("status", "active"),
       sb.from("hasa_teacher_requests").select("status, school, created_at").eq("user_id", me.id).maybeSingle(),
+      sb.rpc("hasa_my_join_requests"),
     ]);
+    setJoinRequests(((jr.data as JoinRequest[] | null) ?? []) as JoinRequest[]);
     const err = staff.error || owned.error || enr.error || treq.error;
     if (err) setError(friendlyError(err));
     const t = new Map<string, Course>();
     for (const c of (owned.data ?? []) as Course[]) t.set(c.id, c);
     for (const row of (staff.data ?? []) as unknown as { course: Course | null }[]) if (row.course) t.set(row.course.id, row.course);
     setTeaching([...t.values()]);
+    if (t.size) {
+      const p = await sb.from("hasa_enrollments").select("course_id").eq("status", "pending").in("course_id", [...t.keys()]);
+      const m = new Map<string, number>();
+      for (const r of (p.data ?? []) as { course_id: string }[]) m.set(r.course_id, (m.get(r.course_id) ?? 0) + 1);
+      setWaitingBy(m);
+    }
     setEnrolled(((enr.data ?? []) as unknown as Enrolled[]).map((r) => r.course).filter((c): c is Course => !!c));
     setRequest((treq.data as TeacherRequest | null) ?? null);
     setLoading(false);
@@ -208,12 +230,31 @@ function Dashboard() {
               {visibleTeaching.length ? (
                 <div className="grid mt">
                   {visibleTeaching.map((c) => (
-                    <CourseCard key={c.id} c={c} badge={c.owner_id === me.id ? "Owner" : "Co-teacher"} />
+                    <CourseCard key={c.id} c={c} badge={c.owner_id === me.id ? "Owner" : "Co-teacher"} waiting={waitingBy.get(c.id) ?? 0} />
                   ))}
                 </div>
               ) : (
                 !creating && <p className="muted mt">No courses yet. Create your first one.</p>
               )}
+            </section>
+          )}
+
+          {joinRequests.length > 0 && (
+            <section className="mt-lg">
+              <h2>Join requests</h2>
+              {joinRequests.map((r) => (
+                <div key={r.course_id} className="card" style={{ marginBottom: ".6rem" }}>
+                  <div className="spread">
+                    <div>
+                      <span className="course-code">{r.code}</span>
+                      <div style={{ fontWeight: 700 }}>{r.title}</div>
+                      <div className="small muted">{[r.teacher, r.section].filter(Boolean).join(" · ")}</div>
+                    </div>
+                    <span className={`pill ${r.status === "pending" ? "warn" : ""}`}>{r.status === "pending" ? "Waiting for your teacher" : "Not accepted"}</span>
+                  </div>
+                  {r.status === "declined" && <p className="small muted" style={{ margin: ".4rem 0 0" }}>Your teacher didn&apos;t accept this request. If that&apos;s a mistake, ask them, then join again with the code.</p>}
+                </div>
+              ))}
             </section>
           )}
 

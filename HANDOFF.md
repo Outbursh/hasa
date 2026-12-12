@@ -106,6 +106,16 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   the orientation lesson's grading text (block w1b009) for the live grading block.
 - Not in Stage B (Stage C): attendance gating, check-out QR, gradebook roll-up of quiz scores into terms, number generators.
 
+## Join approval (branch `quizzes`, 2026-12-12)
+- Earl: the teacher accepts students before they're in the class. Migration `supabase/migrations/0004_hasa_join_approval.sql`
+  (dry run `supabase/tests/0004_join_approval_dryrun.sql`, 12/0, rolled back). **Check whether 0004 has been applied.**
+- `hasa_enrollments.status`: pending | active | declined | dropped (+ decided_at / decided_by set by trigger). Joining makes a
+  `pending` row when `hasa_courses.join_approval` (default true) and the joiner isn't a teacher; dropped/declined rejoiners go back
+  to pending; active stays active. Pending/declined aren't members (no course, lessons or quizzes).
+- `hasa_my_join_requests()` lists the student's pending/declined requests (they can't read those courses). Join page shows
+  "Request sent"; dashboard shows "Join requests"; roster has "Waiting for approval" (Accept / Decline / Accept all); waiting
+  counts on the Students tab and teacher course cards; switch in Sections & joining.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.

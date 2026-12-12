@@ -219,3 +219,4 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
 .choice-letter { font-family: var(--display); font-weight: 700; min-width: 1.2rem; }
 .review-item { border-top: 1px solid var(--line); padding: .7rem 0; }
 .review-item p:last-child { margin-bottom: 0; }
+.pending-box { border-color: #e9c7b2; background: #fff7f0; }

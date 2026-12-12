@@ -24,7 +24,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       },
       {
         title: "Join your course",
-        body: "Your teacher gives you a 6-character join code or a join link. On your Courses page, type the code and press Continue, then pick your section.",
+        body: "Your teacher gives you a 6-character join code or a join link. On your Courses page, type the code and press Continue, then pick your section. Your teacher then accepts your request; until then it shows as \u201cWaiting for your teacher\u201d on your Courses page.",
         link: { href: "/dashboard", label: "Go to Courses" },
       },
       {
@@ -43,6 +43,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
     tips: [
       "Don't see a lesson? Your teacher hasn't opened that week yet.",
       "Picked the wrong section? Ask your teacher; they can move you.",
+      "Joined but can't see the course yet? Your teacher hasn't accepted your request.",
       "Forgot your password? Use “Forgot password?” on the sign-in page. Since accounts are shared, the change applies to Chainage too.",
       "Hasa works on phones. Add it to your home screen from your browser's menu for quick access.",
     ],
@@ -66,6 +67,10 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       {
         title: "Share the join code",
         body: "Copy the code or the join link from “Sections & joining” and post it to your class. Close joining once everyone is in, or make a new code if it leaks.",
+      },
+      {
+        title: "Accept your students",
+        body: "Students who use the code wait in the “Students” tab under “Waiting for approval” until you accept them (there's an Accept all button). A number on the tab and on your course card shows how many are waiting. You can turn this off in “Sections & joining” if you want open joining.",
       },
       {
         title: "Write your lessons",

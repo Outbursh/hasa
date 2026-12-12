@@ -8,7 +8,7 @@ import { confirmDialog } from "@/lib/dialog";
 interface Row {
   user_id: string;
   section_id: string | null;
-  status: "active" | "dropped";
+  status: "pending" | "active" | "declined" | "dropped";
   joined_at: string;
   profile: Pick<Profile, "full_name" | "first_name" | "last_name" | "email"> | null;
 }
@@ -22,7 +22,7 @@ function csvCell(v: string): string {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-export default function RosterTab({ course }: { course: Course }) {
+export default function RosterTab({ course, onChange }: { course: Course; onChange?: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,12 +52,23 @@ export default function RosterTab({ course }: { course: Course }) {
     load();
   }, [load]);
 
+  async function acceptAll() {
+    const ids = rows.filter((r) => r.status === "pending").map((r) => r.user_id);
+    if (!ids.length) return;
+    if (!(await confirmDialog(`Accept all ${ids.length} waiting student${ids.length === 1 ? "" : "s"} into the class?`, { confirmLabel: "Accept all" }))) return;
+    const { error: err } = await supabase().from("hasa_enrollments").update({ status: "active" }).eq("course_id", course.id).eq("status", "pending").in("user_id", ids);
+    if (err) return setError(friendlyError(err));
+    await load();
+    onChange?.();
+  }
+
   async function update(row: Row, patch: Partial<Pick<Row, "section_id" | "status">>) {
     setBusyId(row.user_id);
     const { error: err } = await supabase().from("hasa_enrollments").update(patch).eq("course_id", course.id).eq("user_id", row.user_id);
     setBusyId(null);
     if (err) return setError(friendlyError(err));
     setRows((rs) => rs.map((r) => (r.user_id === row.user_id ? { ...r, ...patch } : r)));
+    if (patch.status) onChange?.();
   }
 
   const sectionName = useCallback((id: string | null) => sections.find((s) => s.id === id)?.name ?? "No section", [sections]);
@@ -65,6 +76,7 @@ export default function RosterTab({ course }: { course: Course }) {
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
     return rows
+      .filter((r) => r.status !== "pending")
       .filter((r) => (showDropped ? true : r.status === "active"))
       .filter((r) => sectionFilter === "all" || (sectionFilter === "none" ? !r.section_id : r.section_id === sectionFilter))
       .filter((r) => !s || `${displayName(r.profile)} ${r.profile?.email ?? ""}`.toLowerCase().includes(s))
@@ -90,10 +102,57 @@ export default function RosterTab({ course }: { course: Course }) {
 
   if (loading) return <p className="center-note">Loading students…</p>;
   const activeCount = rows.filter((r) => r.status === "active").length;
+  const pending = rows.filter((r) => r.status === "pending").sort((a, b) => a.joined_at.localeCompare(b.joined_at));
 
   return (
     <div>
       {error && <div className="notice bad">{error}</div>}
+      {pending.length > 0 && (
+        <section className="card pending-box" style={{ marginBottom: "1rem" }}>
+          <div className="spread">
+            <h3 style={{ margin: 0 }}>Waiting for approval ({pending.length})</h3>
+            {pending.length > 1 && (
+              <button className="btn btn-accent btn-small" onClick={acceptAll}>
+                Accept all
+              </button>
+            )}
+          </div>
+          <p className="small muted">These students used the join code. They can&apos;t see the course until you accept them.</p>
+          <div className="table-wrap">
+            <table>
+              <tbody>
+                {pending.map((r) => (
+                  <tr key={r.user_id}>
+                    <td>
+                      <strong>{lastFirst(r.profile)}</strong>
+                      <div className="small muted">{r.profile?.email}</div>
+                    </td>
+                    <td className="small">{sectionName(r.section_id)}</td>
+                    <td className="small muted">{new Date(r.joined_at).toLocaleString()}</td>
+                    <td>
+                      <div className="row" style={{ justifyContent: "flex-end" }}>
+                        <button className="btn btn-accent btn-small" disabled={busyId === r.user_id} onClick={() => update(r, { status: "active" })}>
+                          Accept
+                        </button>
+                        <button
+                          className="btn btn-danger btn-small"
+                          disabled={busyId === r.user_id}
+                          onClick={async () => {
+                            if (await confirmDialog(`Decline ${displayName(r.profile)}? They won't get into the course. If they join again, they'll be back on this list.`, { confirmLabel: "Decline" }))
+                              update(r, { status: "declined" });
+                          }}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <div className="row" style={{ marginBottom: ".8rem" }}>
         <input type="search" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "2 1 220px" }} />
         <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} style={{ flex: "1 1 160px" }} aria-label="Filter by section">
@@ -114,7 +173,7 @@ export default function RosterTab({ course }: { course: Course }) {
           {activeCount} active student{activeCount === 1 ? "" : "s"} · showing {visible.length}
         </span>
         <label className="checkbox">
-          <input type="checkbox" checked={showDropped} onChange={(e) => setShowDropped(e.target.checked)} /> Show dropped
+          <input type="checkbox" checked={showDropped} onChange={(e) => setShowDropped(e.target.checked)} /> Show dropped and declined
         </label>
       </div>
       {!rows.length ? (
@@ -133,7 +192,7 @@ export default function RosterTab({ course }: { course: Course }) {
             </thead>
             <tbody>
               {visible.map((r) => (
-                <tr key={r.user_id} style={r.status === "dropped" ? { opacity: 0.55 } : undefined}>
+                <tr key={r.user_id} style={r.status !== "active" ? { opacity: 0.55 } : undefined}>
                   <td>{lastFirst(r.profile)}</td>
                   <td className="small">{r.profile?.email}</td>
                   <td>
@@ -160,7 +219,7 @@ export default function RosterTab({ course }: { course: Course }) {
                       </button>
                     ) : (
                       <button className="btn btn-ghost btn-small" disabled={busyId === r.user_id} onClick={() => update(r, { status: "active" })}>
-                        Restore
+                        {r.status === "declined" ? "Accept" : "Restore"}
                       </button>
                     )}
                   </td>

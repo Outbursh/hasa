@@ -119,6 +119,11 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
     if (ok) await onChange();
   }
 
+  async function toggleApproval() {
+    const ok = await act(() => supabase().from("hasa_courses").update({ join_approval: !(course.join_approval ?? true) }).eq("id", course.id));
+    if (ok) await onChange();
+  }
+
   async function toggleJoin() {
     const ok = await act(() => supabase().from("hasa_courses").update({ join_open: !course.join_open }).eq("id", course.id));
     if (ok) await onChange();
@@ -176,6 +181,14 @@ Type the course code (${course.code}) to confirm.`,
             New code
           </button>
         </div>
+        <label className="checkbox mt">
+          <input type="checkbox" checked={course.join_approval ?? true} onChange={toggleApproval} disabled={busy} /> I accept each student before they get into the course
+        </label>
+        <p className="hint" style={{ marginTop: ".2rem" }}>
+          {(course.join_approval ?? true)
+            ? "Students who use the code wait in the Students tab until you accept them."
+            : "Anyone with the code gets in right away."}
+        </p>
       </section>
 
       <section className="card">

@@ -26,6 +26,7 @@ function Join() {
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +54,12 @@ function Join() {
     const { data, error: err } = await supabase().rpc("hasa_join_course", { p_code: code, p_section: section || null });
     setBusy(false);
     if (err) return setError(friendlyError(err));
+    // If the teacher must accept students first, the request is pending and the course stays closed for now.
+    const { data: reqs } = await supabase().rpc("hasa_my_join_requests");
+    if (((reqs as { course_id: string; status: string }[] | null) ?? []).some((r) => r.course_id === data && r.status === "pending")) {
+      setWaiting(true);
+      return;
+    }
     router.replace(`/c/${data}`);
   }
 
@@ -65,6 +72,20 @@ function Join() {
         {error && <div className="notice bad">{error}</div>}
         <Link className="btn btn-ghost" href="/dashboard">
           Back to my courses
+        </Link>
+      </div>
+    );
+
+  if (waiting)
+    return (
+      <div className="narrow card">
+        <span className="course-code">{preview.code}</span>
+        <h1 style={{ marginTop: ".3rem" }}>Request sent</h1>
+        <p>
+          Your teacher needs to accept you before <strong>{preview.title}</strong> opens for you. You&apos;ll see it on your Courses page once you&apos;re accepted.
+        </p>
+        <Link className="btn btn-accent" href="/dashboard">
+          Go to my courses
         </Link>
       </div>
     );
