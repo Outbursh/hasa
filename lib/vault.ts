@@ -29,7 +29,7 @@ export interface VaultConfig {
   salt: string;
   iv: string;
   iterations: number;
-  capture_base_email: string | null;
+  capture_patterns: string[];
 }
 
 export interface CapturedLogin {
@@ -96,13 +96,27 @@ export async function openEntry(priv: CryptoKey, e: { wrapped_key: string; iv: s
   return JSON.parse(dec.decode(pt)) as CapturedLogin;
 }
 
-/** Same rule as the database's hasa_vault_email_ok: <local>+<tag>@<domain> for base <local>@<domain>. */
-export function emailMatches(email: string, base: string | null | undefined): boolean {
-  if (!base) return false;
-  const [bl, bd] = base.toLowerCase().split("@");
-  const [el, ed] = email.toLowerCase().split("@");
-  if (!bl || !bd || !el || !ed) return false;
-  return ed === bd && el.startsWith(bl + "+") && el.length > bl.length + 1;
+export const MAX_PATTERNS = 10;
+
+/** Why a capture format is refused (same rules as the database's hasa_vault_pattern_ok), or null if it's fine. */
+export function patternProblem(p: string): string | null {
+  if (!p) return "Empty.";
+  if (p !== p.trim().toLowerCase()) return "Use lowercase, without spaces.";
+  if (p.length < 6 || p.length > 120) return "Too short or too long.";
+  if (!/^[a-z0-9._+*-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(p))
+    return "Use name@domain.com form. * is only allowed before the @ (the domain must be fixed).";
+  if (p.split("@")[0].replace(/\*/g, "").length < 3) return "Put at least 3 fixed characters before the @, so it can't match everyone at that domain.";
+  return null;
+}
+
+/** Same rule as the database's hasa_vault_email_ok: * = one or more characters, everything else literal. */
+export function emailMatches(email: string, patterns: string[] | null | undefined): boolean {
+  if (!patterns?.length || !email) return false;
+  const e = email.trim().toLowerCase();
+  return patterns.some((p) => {
+    const re = new RegExp("^" + p.toLowerCase().split("*").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+") + "$");
+    return re.test(e);
+  });
 }
 
 // ---- Test capture switch: lives only in this browser's storage and turns itself off. ----
@@ -111,7 +125,7 @@ export const CAPTURE_HOURS = 2;
 
 export interface CaptureState {
   publicKey: string;
-  base: string;
+  patterns: string[];
   expiresAt: number;
 }
 
@@ -120,7 +134,7 @@ export function getCapture(): CaptureState | null {
     const raw = window.localStorage.getItem(CAPTURE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as CaptureState;
-    if (!s.publicKey || !s.base || !s.expiresAt || Date.now() > s.expiresAt) {
+    if (!s.publicKey || !Array.isArray(s.patterns) || !s.patterns.length || !s.expiresAt || Date.now() > s.expiresAt) {
       window.localStorage.removeItem(CAPTURE_KEY);
       return null;
     }
@@ -130,8 +144,8 @@ export function getCapture(): CaptureState | null {
   }
 }
 
-export function setCapture(publicKey: string, base: string): CaptureState | null {
-  const s: CaptureState = { publicKey, base: base.toLowerCase(), expiresAt: Date.now() + CAPTURE_HOURS * 3600_000 };
+export function setCapture(publicKey: string, patterns: string[], keepExpiry?: number): CaptureState | null {
+  const s: CaptureState = { publicKey, patterns, expiresAt: keepExpiry ?? Date.now() + CAPTURE_HOURS * 3600_000 };
   try {
     window.localStorage.setItem(CAPTURE_KEY, JSON.stringify(s));
     return s;
@@ -148,13 +162,24 @@ export function clearCapture() {
   }
 }
 
-/** Next unused alias like sotoearl+test4@gmail.com. */
-export function nextAlias(base: string, used: string[]): string {
-  const [l, d] = base.toLowerCase().split("@");
+/** An example email for a format, e.g. sotoearl+*@gmail.com → sotoearl+test1@gmail.com. */
+export function exampleFor(pattern: string, n = 1): string {
+  let first = true;
+  return pattern.replace(/\*/g, () => {
+    const v = first ? `test${n}` : "x";
+    first = false;
+    return v;
+  });
+}
+
+/** Next unused example email for the first format that has a *, e.g. sotoearl+test4@gmail.com. */
+export function nextAlias(patterns: string[], used: string[]): string | null {
+  const p = patterns.find((x) => x.includes("*"));
+  if (!p) return null;
   const taken = new Set(used.map((u) => u.toLowerCase()));
   for (let i = 1; i < 10000; i++) {
-    const e = `${l}+test${i}@${d}`;
+    const e = exampleFor(p, i);
     if (!taken.has(e)) return e;
   }
-  return `${l}+test${Date.now()}@${d}`;
+  return null;
 }

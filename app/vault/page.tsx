@@ -6,10 +6,14 @@ import { supabase, friendlyError } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import {
   CAPTURE_HOURS,
+  MAX_PATTERNS,
   clearCapture,
   createVaultKeys,
+  emailMatches,
+  exampleFor,
   getCapture,
   nextAlias,
+  patternProblem,
   openEntry,
   setCapture,
   unlockVault,
@@ -62,6 +66,54 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
+function parseFormats(text: string): string[] {
+  return [...new Set(text.split(/[\n,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+}
+
+function defaultFormat(email: string | null): string {
+  const [l, d] = (email ?? "").toLowerCase().split("@");
+  return l && d ? `${l.split("+")[0]}+*@${d}` : "";
+}
+
+/** Text box with one format per line, live checks and a "try an email" tester. */
+function FormatsEditor({ text, onText }: { text: string; onText: (t: string) => void }) {
+  const [tryEmail, setTryEmail] = useState("");
+  const list = parseFormats(text);
+  const problems = list.map((p) => ({ p, why: patternProblem(p) }));
+  return (
+    <div>
+      <label>Test email formats</label>
+      <textarea style={{ minHeight: "5.5rem" }} value={text} onChange={(e) => onText(e.target.value)} placeholder={"sotoearl+*@gmail.com\nteacher*@soto.io"} />
+      <div className="hint">
+        One per line, up to {MAX_PATTERNS}. <code>*</code> stands for any text (at least one character). The domain after <code>@</code> must be fixed, and at
+        least 3 fixed characters must come before the <code>@</code>.
+      </div>
+      {problems.map(({ p, why }) => (
+        <div key={p} className={`small ${why ? "error" : "muted"}`} style={{ marginTop: ".2rem" }}>
+          <code>{p}</code> {why ? `— ${why}` : `✓ e.g. ${exampleFor(p)}`}
+        </div>
+      ))}
+      {list.length > MAX_PATTERNS && <div className="small error">Too many formats: keep {MAX_PATTERNS} or fewer.</div>}
+      <div className="row mt" style={{ marginTop: ".6rem" }}>
+        <input type="email" placeholder="Try an email" value={tryEmail} onChange={(e) => setTryEmail(e.target.value)} style={{ flex: "1 1 220px" }} aria-label="Try an email" />
+        {tryEmail.trim() && (
+          <span className={`pill ${emailMatches(tryEmail, list.filter((p) => !patternProblem(p))) ? "on" : "warn"}`}>
+            {emailMatches(tryEmail, list.filter((p) => !patternProblem(p))) ? "Would be saved" : "Would not be saved"}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function formatsError(text: string): string | null {
+  const list = parseFormats(text);
+  if (!list.length) return "Add at least one test email format.";
+  if (list.length > MAX_PATTERNS) return `Keep ${MAX_PATTERNS} formats or fewer.`;
+  const bad = list.find((p) => patternProblem(p));
+  return bad ? `Fix the format ${bad}: ${patternProblem(bad)}` : null;
+}
+
 function Vault() {
   const { profile } = useAuth();
   const me = profile!;
@@ -80,7 +132,7 @@ function Vault() {
   // setup / unlock forms
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
-  const [base, setBase] = useState(me.email ?? "");
+  const [formats, setFormats] = useState(defaultFormat(me.email));
 
   const lock = useCallback(() => {
     keyRef.current = null;
@@ -94,7 +146,7 @@ function Vault() {
     const { data, error: err } = await supabase().from("hasa_vault_config").select("*").maybeSingle();
     if (err) setError(friendlyError(err));
     setCfg((data as VaultConfig | null) ?? null);
-    if (data?.capture_base_email) setBase(data.capture_base_email);
+    if (data?.capture_patterns?.length) setFormats((data.capture_patterns as string[]).join("\n"));
     setLoading(false);
   }, []);
 
@@ -145,14 +197,14 @@ function Vault() {
     setError(null);
     if (pw.length < 10) return setError("Use at least 10 characters for the vault password.");
     if (pw !== pw2) return setError("The two vault passwords don't match.");
-    if (!/^[^@+\s]+@[^@\s]+\.[^@\s]+$/.test(base.trim())) return setError("Enter your base email without a +tag, e.g. sotoearl@gmail.com.");
-    if (pw === base.trim()) return setError("Choose a vault password different from your email.");
+    const fErr = formatsError(formats);
+    if (fErr) return setError(fErr);
     setBusy(true);
     try {
       const keys = await createVaultKeys(pw);
       const { error: err } = await supabase()
         .from("hasa_vault_config")
-        .insert({ owner_id: me.id, ...keys, capture_base_email: base.trim().toLowerCase() });
+        .insert({ owner_id: me.id, ...keys, capture_patterns: parseFormats(formats) });
       if (err) throw err;
       await loadConfig();
       setPw2("");
@@ -179,22 +231,25 @@ function Vault() {
     setBusy(false);
   }
 
-  async function saveBase(e: React.FormEvent) {
+  async function saveFormats(e: React.FormEvent) {
     e.preventDefault();
-    const b = base.trim().toLowerCase();
-    if (!/^[^@+\s]+@[^@\s]+\.[^@\s]+$/.test(b)) return setError("Enter your base email without a +tag, e.g. sotoearl@gmail.com.");
+    const fErr = formatsError(formats);
+    if (fErr) return setError(fErr);
+    const list = parseFormats(formats);
     setBusy(true);
-    const { error: err } = await supabase().from("hasa_vault_config").update({ capture_base_email: b }).eq("id", 1);
+    const { error: err } = await supabase().from("hasa_vault_config").update({ capture_patterns: list }).eq("id", 1);
     setBusy(false);
     if (err) return setError(friendlyError(err));
+    setError(null);
     await loadConfig();
-    if (getCapture() && cfg) setCaptureUi(setCapture(cfg.public_key, b));
-    setMsg("Base email saved.");
+    const cur = getCapture();
+    if (cur && cfg) setCaptureUi(setCapture(cfg.public_key, list, cur.expiresAt));
+    setMsg("Test email formats saved.");
   }
 
   function captureOn() {
-    if (!cfg?.capture_base_email) return setError("Save a base email first.");
-    const s = setCapture(cfg.public_key, cfg.capture_base_email);
+    if (!cfg?.capture_patterns?.length) return setError("Save at least one test email format first.");
+    const s = setCapture(cfg.public_key, cfg.capture_patterns);
     if (!s) return setError("This browser blocks local storage, so capture can't be switched on here.");
     setCaptureUi(s);
     setMsg(`Test capture is on in this browser for ${CAPTURE_HOURS} hours.`);
@@ -253,14 +308,14 @@ function Vault() {
   if (loading) return <div className="center-note">Loading vault…</div>;
 
   const used = entries.map((e) => e.email);
-  const suggestion = cfg?.capture_base_email ? nextAlias(cfg.capture_base_email, used) : null;
+  const suggestion = cfg?.capture_patterns?.length ? nextAlias(cfg.capture_patterns, used) : null;
 
   return (
     <div className="reading">
       <h1>Test-account vault</h1>
       <p className="muted small">
         Only you can open this page. Logins are encrypted in your browser with your vault password, so the database never holds them
-        in readable form. Only accounts made with your <code>+test</code> emails are saved; real students&apos; passwords never are.
+        in readable form. Only accounts whose email matches your test formats are saved; real students&apos; passwords never are.
       </p>
       {error && <div className="notice bad">{error}</div>}
       {msg && <div className="notice ok">{msg}</div>}
@@ -269,11 +324,8 @@ function Vault() {
         <form className="card" onSubmit={setup}>
           <h2>Create your vault</h2>
           <div className="field">
-            <label>Base email</label>
-            <input type="email" value={base} onChange={(e) => setBase(e.target.value)} />
-            <div className="hint">
-              Test accounts use this email with a tag, e.g. <code>{(base || "you@gmail.com").replace("@", "+test1@")}</code>. Gmail delivers these to your inbox.
-            </div>
+            <FormatsEditor text={formats} onText={setFormats} />
+            <div className="hint">Tip: Gmail delivers <code>name+anything@gmail.com</code> to <code>name@gmail.com</code>, so every test account lands in your inbox.</div>
           </div>
           <div className="field">
             <label>Vault password</label>
@@ -315,7 +367,7 @@ function Vault() {
             </div>
             <p className="small muted mt">
               While it&apos;s on, accounts created on the normal sign-up page <strong>in this browser</strong> with a <code>+tag</code> email are saved here
-              automatically. It turns itself off after {CAPTURE_HOURS} hours.
+              automatically if their email matches one of your formats. It turns itself off after {CAPTURE_HOURS} hours.
             </p>
             <div className="row">
               {capture ? (
@@ -339,10 +391,10 @@ function Vault() {
                 </div>
               </div>
             )}
-            <form className="row mt" onSubmit={saveBase}>
-              <input type="email" value={base} onChange={(e) => setBase(e.target.value)} style={{ flex: "1 1 220px" }} aria-label="Base email" />
-              <button className="btn btn-ghost btn-small" disabled={busy || base.trim().toLowerCase() === cfg.capture_base_email}>
-                Change base email
+            <form className="mt" onSubmit={saveFormats}>
+              <FormatsEditor text={formats} onText={setFormats} />
+              <button className="btn btn-ghost btn-small mt" disabled={busy || parseFormats(formats).join("\n") === (cfg.capture_patterns ?? []).join("\n")}>
+                Save formats
               </button>
             </form>
           </section>

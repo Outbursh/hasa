@@ -9,18 +9,37 @@
 -- Safeguards in the database (not just the app):
 --   * Only the vault owner (an admin) can read, edit or delete vault rows (RLS).
 --   * Nobody can insert rows directly; capture goes through hasa_vault_capture(), which only accepts
---     an account created in the last 15 minutes whose email is <base local part>+<something>@<base domain>
---     (e.g. sotoearl+test1@gmail.com when the base is sotoearl@gmail.com). Real students' emails never match.
---   * hasa_vault_delete_account() deletes only accounts that are in the vault, match the pattern, are not
+--     an account created in the last 15 minutes whose email matches one of the owner's capture formats.
+--   * Capture formats (up to 10) are set by the owner, with * as a wildcard for one or more characters,
+--     e.g. sotoearl+*@gmail.com, teacher*@soto.io. Each format needs a fixed domain (no * after @) and at least
+--     3 fixed characters before the @, so a format can't match "everyone at gmail.com".
+--   * hasa_vault_delete_account() deletes only accounts that are in the vault, match a format, are not
 --     admins, have no Chainage profile and own no Hasa course.
 --
 -- Rollback (removes the vault and every saved entry; test accounts themselves stay):
 --   drop function if exists public.hasa_vault_delete_account(uuid);
 --   drop function if exists public.hasa_vault_capture(text, text, text);
---   drop function if exists public.hasa_vault_email_ok(text, text);
+--   drop function if exists public.hasa_vault_email_ok(text, text[]);
+--   drop function if exists public.hasa_vault_patterns_ok(text[]);
+--   drop function if exists public.hasa_vault_pattern_ok(text);
 --   drop function if exists public.hasa_is_vault_owner();
 --   drop table if exists public.hasa_vault_entries;
 --   drop table if exists public.hasa_vault_config;
+
+-- A capture format: <local part with optional *>@<fixed domain>. * = one or more characters.
+create or replace function public.hasa_vault_pattern_ok(p text) returns boolean
+language sql immutable set search_path = public as $$
+  select p is not null
+     and length(p) between 6 and 120
+     and p = lower(trim(p))
+     and p ~ '^[a-z0-9._+*-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$'
+     and length(replace(split_part(p, '@', 1), '*', '')) >= 3;
+$$;
+create or replace function public.hasa_vault_patterns_ok(ps text[]) returns boolean
+language sql immutable set search_path = public as $$
+  select ps is not null and cardinality(ps) <= 10
+     and not exists (select 1 from unnest(ps) x where not public.hasa_vault_pattern_ok(x));
+$$;
 
 create table if not exists public.hasa_vault_config (
   id int primary key default 1 check (id = 1),
@@ -30,7 +49,7 @@ create table if not exists public.hasa_vault_config (
   salt text not null check (length(salt) between 16 and 64),
   iv text not null check (length(iv) between 12 and 64),
   iterations int not null check (iterations between 100000 and 5000000),
-  capture_base_email text check (capture_base_email is null or capture_base_email ~ '^[^@+\s]+@[^@\s]+\.[^@\s]+$'),
+  capture_patterns text[] not null default '{}' check (public.hasa_vault_patterns_ok(capture_patterns)),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -54,13 +73,13 @@ language sql stable security definer set search_path = public as $$
      and exists (select 1 from public.hasa_vault_config where owner_id = auth.uid());
 $$;
 
--- True when p_email is <local>+<tag>@<domain> for the base <local>@<domain>.
-create or replace function public.hasa_vault_email_ok(p_email text, p_base text) returns boolean
+-- True when p_email matches one of the formats (* = one or more characters; everything else literal).
+create or replace function public.hasa_vault_email_ok(p_email text, p_patterns text[]) returns boolean
 language sql immutable set search_path = public as $$
-  select p_base is not null and p_email is not null
-     and split_part(lower(p_email), '@', 2) = split_part(lower(p_base), '@', 2)
-     and left(split_part(lower(p_email), '@', 1), length(split_part(lower(p_base), '@', 1)) + 1) = split_part(lower(p_base), '@', 1) || '+'
-     and length(split_part(lower(p_email), '@', 1)) > length(split_part(lower(p_base), '@', 1)) + 1;
+  select p_email is not null and p_patterns is not null and exists (
+    select 1 from unnest(p_patterns) x
+    where lower(p_email) like replace(replace(replace(replace(lower(x), '\', '\\'), '%', '\%'), '_', '\_'), '*', '_%') escape '\'
+  );
 $$;
 
 drop trigger if exists hasa_vault_config_touch on public.hasa_vault_config;
@@ -94,16 +113,16 @@ revoke all on public.hasa_vault_config, public.hasa_vault_entries from anon;
 -- Called by the sign-up page, as the brand-new account, right after sign-up while capture is on.
 create or replace function public.hasa_vault_capture(p_wrapped_key text, p_iv text, p_ciphertext text) returns boolean
 language plpgsql security definer set search_path = public as $$
-declare v_base text; v_email text; v_created timestamptz;
+declare v_patterns text[]; v_email text; v_created timestamptz;
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if p_wrapped_key is null or p_iv is null or p_ciphertext is null
      or length(p_wrapped_key) > 2000 or length(p_iv) > 64 or length(p_ciphertext) > 4000 then
     raise exception 'invalid_payload';
   end if;
-  select capture_base_email into v_base from public.hasa_vault_config where id = 1;
+  select capture_patterns into v_patterns from public.hasa_vault_config where id = 1;
   select email, created_at into v_email, v_created from auth.users where id = auth.uid();
-  if v_base is null or not public.hasa_vault_email_ok(v_email, v_base) then return false; end if;
+  if v_patterns is null or not public.hasa_vault_email_ok(v_email, v_patterns) then return false; end if;
   if v_created < now() - interval '15 minutes' then return false; end if;
   insert into public.hasa_vault_entries (user_id, email, wrapped_key, iv, ciphertext)
   values (auth.uid(), lower(v_email), p_wrapped_key, p_iv, p_ciphertext)
@@ -113,14 +132,14 @@ end $$;
 
 create or replace function public.hasa_vault_delete_account(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_base text; v_email text;
+declare v_patterns text[]; v_email text;
 begin
   if not public.hasa_is_vault_owner() then raise exception 'not_allowed'; end if;
   if p_user = auth.uid() then raise exception 'not_allowed'; end if;
   if not exists (select 1 from public.hasa_vault_entries where user_id = p_user) then raise exception 'not_in_vault'; end if;
-  select capture_base_email into v_base from public.hasa_vault_config where id = 1;
+  select capture_patterns into v_patterns from public.hasa_vault_config where id = 1;
   select email into v_email from auth.users where id = p_user;
-  if not public.hasa_vault_email_ok(v_email, v_base) then raise exception 'not_a_test_account'; end if;
+  if not public.hasa_vault_email_ok(v_email, v_patterns) then raise exception 'not_a_test_account'; end if;
   if exists (select 1 from public.hasa_profiles where id = p_user and platform_role = 'admin') then raise exception 'not_a_test_account'; end if;
   if exists (select 1 from public.profiles where id = p_user) then raise exception 'has_chainage_profile'; end if;
   if exists (select 1 from public.hasa_courses where owner_id = p_user) then raise exception 'owns_courses'; end if;

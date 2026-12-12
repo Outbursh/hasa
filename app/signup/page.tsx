@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
-import { emailMatches, getCapture, sealEntry, type CaptureState } from "@/lib/vault";
+import { emailMatches, exampleFor, getCapture, sealEntry, type CaptureState } from "@/lib/vault";
 
 function SignupForm() {
   const router = useRouter();
@@ -45,7 +45,7 @@ function SignupForm() {
     if (!firstName || !lastName) return setError("Please enter your first and last name.");
     const cleanEmail = email.trim().toLowerCase();
     const cap = getCapture();
-    const willCapture = !!cap && emailMatches(cleanEmail, cap.base);
+    const willCapture = !!cap && emailMatches(cleanEmail, cap.patterns);
     setBusy(true);
     holdRedirect.current = willCapture;
     const { data, error: err } = await supabase().auth.signUp({
@@ -108,7 +108,7 @@ function SignupForm() {
       {capture && (
         <div className="notice info small">
           <strong>Test capture is on in this browser</strong> until {new Date(capture.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Accounts
-          with emails like <code>{capture.base.replace("@", "+test1@")}</code> are saved to your vault. Other emails are not saved.
+          with emails in your test formats (e.g. <code>{exampleFor(capture.patterns[0])}</code>) are saved to your vault. Other emails are not saved.
         </div>
       )}
       <form onSubmit={submit}>

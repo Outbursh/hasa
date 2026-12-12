@@ -56,9 +56,11 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   password; each entry = AES-GCM payload + RSA-wrapped key. Database holds ciphertext only. Forgot vault password → reset (data lost).
 - Capture: switched on per browser from the unlocked vault (localStorage `hasa.testCapture`, expires after 2 h, banner on /signup).
   The real sign-up page, after a successful sign-up with a session, encrypts {email, password, names} and calls
-  `hasa_vault_capture`, which only accepts accounts created < 15 min ago whose email is `<base>+<tag>@<domain>`.
-- Delete test account: `hasa_vault_delete_account` refuses non-vault, non-pattern, admin, Chainage-profile and course-owner accounts.
-- Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (26 passed, 0 failed, rolled back).
+  `hasa_vault_capture`, which only accepts accounts created < 15 min ago whose email matches one of the owner's
+  **capture formats** (`capture_patterns`, up to 10, set on /vault; `*` = one or more chars; fixed domain; ≥ 3 fixed
+  chars before @; rule enforced by `hasa_vault_pattern_ok` in a check constraint and mirrored in `lib/vault.ts`).
+- Delete test account: `hasa_vault_delete_account` refuses non-vault, non-matching, admin, Chainage-profile and course-owner accounts.
+- Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (36 passed, 0 failed, rolled back; app-side matcher 15/15 on the same cases).
   **Check whether 0002 has been applied** (list migrations) before relying on it. Stage B's migration becomes 0003.
 
 ## Lesson blocks
