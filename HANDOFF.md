@@ -68,6 +68,20 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   rolled back). Browser/DB SHA-256 checked identical. Applied 2026-12-12 as migration 20261212021809 `hasa_0002_vault` (Earl said go); security advisor: nothing new beyond the intended anon access to `hasa_vault_capture_info`.
   Stage B's migration becomes 0003.
 
+## Onboarding (2026-12-12)
+- `/guide` (public): Getting-started guide with Student / Teacher tabs (+ Admin tab for admins). Header "Guide" link.
+- Dashboard `components/WelcomeChecklist.tsx`: per-role checklist; auto-ticks what Hasa can see (name set, joined,
+  lesson opened, course/sections/lessons/published, pending teacher requests, vault set up); the rest ticked by hand.
+  Dismiss and manual ticks are kept in localStorage per user (`hasa.welcome.*`, `hasa.seenLesson.<uid>`).
+
+## First course: ME 322L (2026-12-12)
+- Source: TUP Visayas ME 322L learning module (Drive folder "ME 322L ME LABORATORY 1", compiled by Engr. A. P. Villanueva).
+  It is marked "not for reproduction", so lesson text, examples and figures are original; only formulas/instrument facts come from it.
+- Content as code: `scripts/me322l_week1_content.py` → `supabase/seed/me322l_week1.sql` (asserts every number);
+  figures from `scripts/me322l_week1_figures.py` → `public/lessons/me322l/*.svg` (served by the app, referenced as /lessons/...).
+- Seed runs as the owner through RLS; weeks hidden + lessons draft until Earl reviews and publishes.
+- Module errata found (Week 1 example): Durand result printed "35.2.82" (correct 35.28); Simpson applied to 7 strips (odd, invalid).
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider`. Markdown is rendered without raw HTML. Types in `lib/types.ts`.

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course } from "@/lib/types";
+import WelcomeChecklist from "@/components/WelcomeChecklist";
 
 interface Enrolled {
   section_id: string | null;
@@ -134,6 +135,8 @@ function Dashboard() {
         <span className="pill">{me.platform_role}</span>
       </div>
       {error && <div className="notice bad">{error}</div>}
+
+      {!loading && <WelcomeChecklist me={me} teachingCount={teaching.length} enrolledCount={enrolled.length} />}
 
       <section className="card mt">
         <h2>Join a course</h2>

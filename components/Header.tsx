@@ -29,6 +29,7 @@ export default function Header() {
           {session ? (
             <>
               <Link href="/dashboard">Courses</Link>
+              <Link href="/guide">Guide</Link>
               {profile?.platform_role === "admin" && (
                 <>
                   <Link href="/admin">Admin</Link>
@@ -48,6 +49,7 @@ export default function Header() {
             </>
           ) : (
             <>
+              <Link href="/guide">Guide</Link>
               <Link href="/login">Sign in</Link>
               <Link href="/signup" className="btn btn-small">
                 Create account

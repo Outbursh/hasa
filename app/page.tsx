@@ -30,7 +30,9 @@ export default function Home() {
             Sign in
           </Link>
         </div>
-        <p className="small muted mt">Already have a Chainage account? Sign in with the same email and password.</p>
+        <p className="small muted mt">
+          Already have a Chainage account? Sign in with the same email and password. New here? <Link href="/guide">Read the guide</Link>.
+        </p>
       </section>
       <section className="features">
         <div className="card">

@@ -180,3 +180,18 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
 .pw-wrap input { padding-right: 4.2rem; }
 .pw-toggle { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; font: inherit; font-size: .85rem; font-weight: 700; color: var(--teal); padding: .35rem .5rem; cursor: pointer; border-radius: 6px; }
 .pw-toggle:hover { background: var(--teal-soft); }
+
+/* Guide + onboarding checklist */
+.guide-steps { list-style: none; padding: 0; margin: 1rem 0 0; }
+.guide-steps li { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: .8rem; }
+.guide-num { flex: 0 0 2.2rem; height: 2.2rem; border-radius: 999px; background: var(--accent); color: #fff; font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.welcome { border-color: #e9c7b2; background: linear-gradient(180deg, #fff7f0, var(--card)); }
+.progress { height: 6px; background: #ece3d1; border-radius: 999px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--teal); transition: width .3s ease; }
+.checklist { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: .55rem; }
+.checklist li { display: flex; gap: .7rem; align-items: flex-start; }
+.checklist .check { flex: 0 0 1.5rem; height: 1.5rem; border-radius: 6px; border: 2px solid var(--line); background: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: .85rem; padding: 0; cursor: default; }
+.checklist button.check { cursor: pointer; }
+.checklist li.done .check { background: var(--teal); border-color: var(--teal); }
+.checklist li.done .check-label { color: var(--muted); text-decoration: line-through; }
+.check-label { font-weight: 700; }

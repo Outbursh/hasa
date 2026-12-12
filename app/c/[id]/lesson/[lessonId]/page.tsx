@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { RequireAuth } from "@/lib/auth";
+import { RequireAuth, useAuth } from "@/lib/auth";
+import { markLessonSeen } from "@/components/WelcomeChecklist";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
 import type { Course, Lesson, Week } from "@/lib/types";
@@ -12,6 +13,7 @@ type Nav = { id: string; title: string } | null;
 
 function LessonPage() {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
+  const { profile } = useAuth();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [week, setWeek] = useState<Week | null>(null);
   const [course, setCourse] = useState<Course | null>(null);
@@ -61,6 +63,10 @@ function LessonPage() {
       active = false;
     };
   }, [id, lessonId]);
+
+  useEffect(() => {
+    if (lesson && profile) markLessonSeen(profile.id);
+  }, [lesson, profile]);
 
   if (loading) return <div className="center-note">Loading lesson…</div>;
   if (!lesson)
