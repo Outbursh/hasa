@@ -106,9 +106,16 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   the orientation lesson's grading text (block w1b009) for the live grading block.
 - Not in Stage B (Stage C): attendance gating, check-out QR, gradebook roll-up of quiz scores into terms, number generators.
 
+## Applied 2026-12-12 (Earl's go)
+- `hasa_0003_grading_quizzes` + `hasa_0004_join_approval` applied to ryanmyywhrcdgdbdzwup; both test files re-run against the live
+  schema: 23/0 and 12/0, rolled back (no dryrun users left). Seed `me322l_week1_questions.sql` run: 22 inactive questions over
+  4 lessons; orientation block w1b009 is now the live grading block.
+- **Not applied, needs Earl's go:** `0005_hasa_trigger_grants.sql` (revoke API execute on 3 trigger-only functions the advisor
+  flags; harmless either way). Older advisor items (hasa_touch search_path, anon-executable 0001 helpers) still open.
+
 ## Join approval (branch `quizzes`, 2026-12-12)
 - Earl: the teacher accepts students before they're in the class. Migration `supabase/migrations/0004_hasa_join_approval.sql`
-  (dry run `supabase/tests/0004_join_approval_dryrun.sql`, 12/0, rolled back). **Check whether 0004 has been applied.**
+  (dry run `supabase/tests/0004_join_approval_dryrun.sql`, 12/0, rolled back). Applied 2026-12-12 (`hasa_0004_join_approval`); live re-run 12/0.
 - `hasa_enrollments.status`: pending | active | declined | dropped (+ decided_at / decided_by set by trigger). Joining makes a
   `pending` row when `hasa_courses.join_approval` (default true) and the joiner isn't a teacher; dropped/declined rejoiners go back
   to pending; active stays active. Pending/declined aren't members (no course, lessons or quizzes).
