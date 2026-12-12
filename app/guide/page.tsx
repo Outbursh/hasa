@@ -46,6 +46,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       "Joined but can't see the course yet? Your teacher hasn't accepted your request.",
       "Forgot your password? Use “Forgot password?” on the sign-in page. Since accounts are shared, the change applies to Chainage too.",
       "Hasa works on phones. Add it to your home screen from your browser's menu for quick access.",
+      "Are you a teacher? Press “Request teacher access” on your Courses page. Once an administrator approves it, the teacher guide appears here.",
     ],
   },
   teacher: {
@@ -125,13 +126,17 @@ function Guide() {
   const { profile } = useAuth();
   const params = useSearchParams();
   const router = useRouter();
-  const myRole: Role = (profile?.platform_role as Role) ?? "student";
-  const tabs: Role[] = myRole === "admin" ? ["student", "teacher", "admin"] : ["student", "teacher"];
+  const myRole = (profile?.platform_role as Role | undefined) ?? null;
+  // Signed-in students only see the student guide; teachers see student + teacher; admins see all.
+  // Signed-out visitors see student + teacher (prospective teachers read it before signing up).
+  const tabs: Role[] =
+    myRole === "admin" ? ["student", "teacher", "admin"] : myRole === "teacher" ? ["student", "teacher"] : myRole === "student" ? ["student"] : ["student", "teacher"];
   const asked = params.get("role") as Role | null;
-  const [role, setRole] = useState<Role>(asked && tabs.includes(asked) ? asked : myRole === "admin" ? "admin" : myRole);
+  const pick = (): Role => (asked && tabs.includes(asked) ? asked : myRole && tabs.includes(myRole) ? myRole : "student");
+  const [role, setRole] = useState<Role>(pick);
 
   useEffect(() => {
-    if (asked && tabs.includes(asked)) setRole(asked);
+    setRole(pick());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, myRole]);
 
@@ -142,7 +147,7 @@ function Guide() {
     <div className="reading">
       <span className="course-code">Getting started</span>
       <h1 style={{ marginTop: ".3rem" }}>How to use Hasa</h1>
-      <div className="tabs" role="tablist">
+      {tabs.length > 1 && <div className="tabs" role="tablist">
         {tabs.map((r) => (
           <button
             key={r}
@@ -157,7 +162,7 @@ function Guide() {
             {label[r]}
           </button>
         ))}
-      </div>
+      </div>}
       <p className="muted">{g.intro}</p>
       <ol className="guide-steps">
         {g.steps.map((s, i) => (
