@@ -182,4 +182,7 @@ language sql stable security definer set search_path = public as $$
   where a.ok
   order by st.last_name, st.first_name, cp.component_id;
 $$;
-revoke all on function public.hasa_gradebook(uuid) from anon;
+-- Lock it to signed-in users (the PUBLIC default grant would otherwise let anon call it; the function still returns
+-- nothing to a non-teacher, but this clears the advisor and keeps it off the anon REST surface).
+revoke all on function public.hasa_gradebook(uuid) from public, anon;
+grant execute on function public.hasa_gradebook(uuid) to authenticated;

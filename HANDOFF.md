@@ -152,6 +152,12 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   hasa.vercel.app removed). Privacy page `/privacy` added for Google's consent screen. Google app published "In production" 2026-12-13; button reaches Google account chooser (tested).
 - Google gives `full_name` but not first/last name; `hasa_ensure_profile` fills full_name only. Check whether pages need first/last.
 
+## Parallel session (2026-12-13)
+- Another session (likely Claude Code) applied `hasa_0006_hardening_audit` (version 20261212164738) to ryanmyywhrcdgdbdzwup:
+  rewrote `hasa_ensure_profile` (DROPPED the Chainage-admin -> Hasa-admin promotion; new profiles are always 'student') and added
+  a `hasa_audit_log` table. **That migration's file is NOT in this repo** — it belongs to the other session; don't recreate it here.
+  Earl paused that session while the gradebook work ran. Repo is behind prod by that one migration.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
@@ -183,11 +189,11 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   `anon` because 0001 didn't revoke the default grant (they check `auth.uid()` inside, so anon gets nothing). Check whether a
   small hardening migration (revoke from anon, set search_path) should be bundled with Stage B — show Earl first.
 
-## Stage C — Gradebook (branch `gradebook`, 2026-12-13, NOT YET APPLIED)
+## Stage C — Gradebook (branch `gradebook`, 2026-12-13)
 - Full gradebook: quiz scores + manual marks → component → term → final grade. Earl: a **missed quiz is excused**
   (excluded from the component's quiz average, not counted 0).
-- Migration `supabase/migrations/0007_hasa_gradebook.sql` (dry run `supabase/tests/0007_gradebook_dryrun.sql`). **Not applied to
-  ryanmyywhrcdgdbdzwup yet — needs Earl's go** (shared Chainage production). State when written: 1 course, 0 quizzes, 0 grades.
+- Migration `supabase/migrations/0007_hasa_gradebook.sql` (dry run `supabase/tests/0007_gradebook_dryrun.sql`). **Applied 2026-12-13 as `hasa_0007_gradebook` (Earl's go).** Dry run re-run against live: 6/6, rolled back. Security advisor:
+  gradebook fn locked to `authenticated` (revoked PUBLIC/anon), no new findings. ME 322L scheme back-filled with term/component ids.
   1. Stable `id` on each grading term/component (optional+unique in `hasa_grading_ok`); back-fills the one existing course.
   2. `hasa_quizzes.component_id` — which component a quiz feeds (null = ungraded practice).
   3. `hasa_grades` (course,user,component_id,score 0..100) — teacher's manual/override marks; teacher-only RLS.
