@@ -113,13 +113,14 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - `0005_hasa_trigger_grants.sql` applied 2026-12-12 (`hasa_0005_trigger_grants`), Earl's go: (revoke API execute on 3 trigger-only functions the advisor
   flags; harmless either way). Older advisor items (hasa_touch search_path, anon-executable 0001 helpers) still open.
 
-## 0006 hardening + change log (prepared 2026-12-13, NOT applied — waiting for Earl's go)
+## 0006 hardening + change log — APPLIED 2026-12-13 (`hasa_0006_hardening_audit`, Earl's go)
 - `supabase/migrations/0006_hasa_hardening_audit.sql`, dry run `supabase/tests/0006_hardening_audit_dryrun.sql`: 24/0 on live, rolled back.
   The 0003 quiz test re-run on top of 0006 (quiz-related triggers identical; enrollment/question trigger bodies shortened in that run): 25/0.
 - (1) Chainage admins no longer become Hasa admins automatically. (2) `hasa_audit_log` written by triggers only; admin reads all,
   teachers read their course; nobody can edit/delete through the app. (3) hasa_touch search_path; anon loses Hasa table grants and
   helper EXECUTE (vault capture-info kept); trigger functions not callable via API. (4) BUG FIX: non-admin teachers couldn't create a
   course (insert...returning failed RLS because hasa_is_member_of(id) can't see the new row) — select policy now also accepts owner_id = auth.uid().
+- Verified after apply: 9 audit triggers, anon has no Hasa table/helper access (capture-info kept), Earl still admin, advisor clean for Hasa.
 - No UI for the change log yet (next step: History tab per course + admin view).
 
 ## Join approval (branch `quizzes`, 2026-12-12)
