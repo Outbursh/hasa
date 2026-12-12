@@ -152,11 +152,18 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   hasa.vercel.app removed). Privacy page `/privacy` added for Google's consent screen. Google app published "In production" 2026-12-13; button reaches Google account chooser (tested).
 - Google gives `full_name` but not first/last name; `hasa_ensure_profile` fills full_name only. Check whether pages need first/last.
 
-## Parallel session (2026-12-13)
-- Another session (likely Claude Code) applied `hasa_0006_hardening_audit` (version 20261212164738) to ryanmyywhrcdgdbdzwup:
-  rewrote `hasa_ensure_profile` (DROPPED the Chainage-admin -> Hasa-admin promotion; new profiles are always 'student') and added
-  a `hasa_audit_log` table. **That migration's file is NOT in this repo** — it belongs to the other session; don't recreate it here.
-  Earl paused that session while the gradebook work ran. Repo is behind prod by that one migration.
+## 0008 hardening + change log (applied 2026-12-13 as `hasa_0006_hardening_audit`, Earl's go)
+- File `supabase/migrations/0008_hasa_hardening_audit.sql` (renumbered in the repo; the DB migration name keeps 0006). Dry run
+  `supabase/tests/0008_hardening_audit_dryrun.sql`: 24/0 on live, rolled back; 0003 quiz test re-run on top: 25/0.
+- (1) `hasa_ensure_profile` no longer copies Chainage's admin role; new profiles are always 'student'.
+- (2) `hasa_audit_log` (insert-only via SECURITY DEFINER triggers; admin reads all, a course's teachers read that course; nobody
+  edits/deletes through the API). Logs role changes, teacher-request decisions, enrollment requests/decisions/section moves/removals,
+  course settings (grading, joining, code, archive), co-teachers, quizzes (create/settings/delete), make-up grants, answer-key edits,
+  and attempts closed by someone other than the student. **Not yet logged: `hasa_grades` manual marks and `hasa_quizzes.component_id`
+  (gradebook 0007 came after) — check whether 0009 adds them.** No UI yet.
+- (3) hasa_touch search_path fixed; anon has no Hasa table grants or helper EXECUTE (except `hasa_vault_capture_info`); trigger
+  functions not callable via the API; TRUNCATE/REFERENCES/TRIGGER revoked from authenticated on Hasa tables.
+- (4) Bug fix: non-admin teachers couldn't create a course (insert...returning failed RLS); `hasa_courses_select` now also allows owner_id = auth.uid().
 
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
@@ -184,10 +191,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 3. Stage C: attendance, check-out QR, gradebook.
 4. Later: co-teacher UI (add by email), custom domain.
 
-## Known advisor warnings (pre-existing, not fixed yet)
-- `hasa_touch` has no fixed search_path; 0001's helper functions (`hasa_is_admin`, `hasa_join_course`, …) are executable by
-  `anon` because 0001 didn't revoke the default grant (they check `auth.uid()` inside, so anon gets nothing). Check whether a
-  small hardening migration (revoke from anon, set search_path) should be bundled with Stage B — show Earl first.
+## Known advisor warnings
+- Fixed by 0008 (hasa_touch search_path, anon access to 0001 helpers). Remaining Hasa findings are RPCs the app calls on purpose.
 
 ## Stage C — Gradebook (branch `gradebook`, 2026-12-13)
 - Full gradebook: quiz scores + manual marks → component → term → final grade. Earl: a **missed quiz is excused**
