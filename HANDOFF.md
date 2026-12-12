@@ -147,6 +147,9 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Account linking: Supabase links a Google login to an existing account with the same (confirmed) email, so students keep their progress.
   Caution: Chainage's `auto_confirm_email` trigger confirms every email sign-up without proof of ownership, so an account made with
   someone else's email would be linked when the real owner uses Google. Check whether to stop auto-confirm (affects Chainage).
+- Google Cloud: project `hasa-517516` (account sotoearl@gmail.com), OAuth client "Hasa Web Client" (origin hasa-two.vercel.app,
+  redirect = Supabase callback). Supabase Google provider ON (2026-12-13). Redirect URLs: chainage-nu + hasa-two only (stranger-owned
+  hasa.vercel.app removed). Privacy page `/privacy` added for Google's consent screen. Check whether the app is published (Audience).
 - Google gives `full_name` but not first/last name; `hasa_ensure_profile` fills full_name only. Check whether pages need first/last.
 
 ## Lesson blocks
