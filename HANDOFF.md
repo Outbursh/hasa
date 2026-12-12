@@ -110,7 +110,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - `hasa_0003_grading_quizzes` + `hasa_0004_join_approval` applied to ryanmyywhrcdgdbdzwup; both test files re-run against the live
   schema: 23/0 and 12/0, rolled back (no dryrun users left). Seed `me322l_week1_questions.sql` run: 22 inactive questions over
   4 lessons; orientation block w1b009 is now the live grading block.
-- **Not applied, needs Earl's go:** `0005_hasa_trigger_grants.sql` (revoke API execute on 3 trigger-only functions the advisor
+- `0005_hasa_trigger_grants.sql` applied 2026-12-12 (`hasa_0005_trigger_grants`), Earl's go: (revoke API execute on 3 trigger-only functions the advisor
   flags; harmless either way). Older advisor items (hasa_touch search_path, anon-executable 0001 helpers) still open.
 
 ## Join approval (branch `quizzes`, 2026-12-12)
