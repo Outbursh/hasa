@@ -49,7 +49,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 | `/admin` | Teacher requests, users (role student↔teacher), all courses |
 | `/account` | Name, school, password |
 
-## Test-account vault (branch `vault`, 2026-12-12)
+## Test-account vault (live on main, 2026-12-12)
 - `/vault` (admin only, link in header). Earl asked for test-account logins to be saved automatically, from the real
   sign-up flow, on several devices (responsive testing), with random emails. Real users' passwords are never captured
   (Claude declined capturing all passwords; Earl agreed to this design).
@@ -65,7 +65,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   empty = any email. Rule in `hasa_vault_pattern_ok` (check constraint), mirrored in `lib/vault.ts`.
 - Delete test account: `hasa_vault_delete_account` only for vault entries; refuses admins, Chainage-profile and course-owner accounts.
 - Migration `supabase/migrations/0002_hasa_vault.sql`; dry run `supabase/tests/0002_vault_dryrun.sql` (45 passed, 0 failed,
-  rolled back). Browser/DB SHA-256 checked identical. **Check whether 0002 has been applied** (list migrations) before relying on it.
+  rolled back). Browser/DB SHA-256 checked identical. Applied 2026-12-12 as migration 20261212021809 `hasa_0002_vault` (Earl said go); security advisor: nothing new beyond the intended anon access to `hasa_vault_capture_info`.
   Stage B's migration becomes 0003.
 
 ## Lesson blocks
@@ -93,3 +93,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
    (migrations `quiz_engine_*`, `quiz_seq_mode_*`, `quiz_leave_limit`, `quiz_offline_and_resume_tracking`).
 3. Stage C: attendance, check-out QR, gradebook.
 4. Later: co-teacher UI (add by email), custom domain.
+
+## Known advisor warnings (pre-existing, not fixed yet)
+- `hasa_touch` has no fixed search_path; 0001's helper functions (`hasa_is_admin`, `hasa_join_course`, …) are executable by
+  `anon` because 0001 didn't revoke the default grant (they check `auth.uid()` inside, so anon gets nothing). Check whether a
+  small hardening migration (revoke from anon, set search_path) should be bundled with Stage B — show Earl first.
