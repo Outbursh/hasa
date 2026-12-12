@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Lesson, Week } from "@/lib/types";
+import StudentQuizzes from "@/components/course/StudentQuizzes";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published">;
 
@@ -37,10 +38,16 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
   if (loading) return <p className="center-note">Loading lessons…</p>;
   if (error) return <div className="notice bad">{error}</div>;
   if (!weeks.length)
-    return <p className="muted">{previewAsTeacher ? "No published weeks yet. Students will see an empty course." : "Your teacher hasn't posted any lessons yet. Check back soon."}</p>;
+    return (
+      <div>
+        <StudentQuizzes courseId={course.id} />
+        <p className="muted">{previewAsTeacher ? "No published weeks yet. Students will see an empty course." : "Your teacher hasn't posted any lessons yet. Check back soon."}</p>
+      </div>
+    );
 
   return (
     <div>
+      <StudentQuizzes courseId={course.id} />
       {weeks.map((w) => {
         const ls = lessons.filter((l) => l.week_id === w.id);
         return (

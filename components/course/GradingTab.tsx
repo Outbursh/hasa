@@ -1,0 +1,195 @@
+"use client";
+
+import { useState } from "react";
+import { supabase, friendlyError } from "@/lib/supabase";
+import { DEFAULT_GRADING, gradingProblems, round } from "@/lib/grading";
+import { confirmDialog } from "@/lib/dialog";
+import GradingView from "@/components/GradingView";
+import type { Course, Grading } from "@/lib/types";
+
+const clone = (g: Grading): Grading => JSON.parse(JSON.stringify(g));
+
+export default function GradingTab({ course, onChange }: { course: Course; onChange: () => Promise<void> | void }) {
+  const saved = course.grading?.terms?.length ? course.grading : DEFAULT_GRADING;
+  const [g, setG] = useState<Grading>(clone(saved));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const problems = gradingProblems(g);
+  const dirty = JSON.stringify(g) !== JSON.stringify(saved);
+
+  function patch(fn: (x: Grading) => void) {
+    const next = clone(g);
+    fn(next);
+    setG(next);
+    setMsg(null);
+  }
+
+  async function save() {
+    if (problems.length || busy) return;
+    setBusy(true);
+    const clean: Grading = {
+      final_mode: g.final_mode,
+      note: (g.note ?? "").trim(),
+      terms: g.terms.map((t) => ({
+        name: t.name.trim(),
+        weight: Number(t.weight) || 0,
+        components: t.components.map((c) => ({ name: c.name.trim(), weight: Number(c.weight) || 0, ...(c.detail?.trim() ? { detail: c.detail.trim() } : {}) })),
+      })),
+    };
+    const { error } = await supabase().from("hasa_courses").update({ grading: clean }).eq("id", course.id);
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: friendlyError(error) });
+    setMsg({ ok: true, text: "Grading saved. Lessons with a grading table show the new scheme right away." });
+    await onChange();
+  }
+
+  function evenTermWeights(x: Grading) {
+    const n = x.terms.length;
+    const base = Math.floor((100 / n) * 100) / 100;
+    x.terms.forEach((t, i) => (t.weight = i === n - 1 ? Math.round((100 - base * (n - 1)) * 100) / 100 : base));
+  }
+
+  return (
+    <div className="stack">
+      <p className="muted small" style={{ margin: 0 }}>
+        Set how this course is graded. Any lesson with a <strong>Grading table</strong> block shows this scheme to students.
+      </p>
+      {msg && <div className={`notice ${msg.ok ? "ok" : "bad"}`}>{msg.text}</div>}
+
+      <section className="card">
+        <h3>Final grade</h3>
+        <div className="row">
+          <label className="checkbox">
+            <input type="radio" checked={g.final_mode === "average"} onChange={() => patch((x) => (x.final_mode = "average"))} /> Average of the terms
+          </label>
+          <label className="checkbox">
+            <input
+              type="radio"
+              checked={g.final_mode === "weighted"}
+              onChange={() =>
+                patch((x) => {
+                  x.final_mode = "weighted";
+                  if (Math.abs(x.terms.reduce((a, t) => a + (Number(t.weight) || 0), 0) - 100) > 0.01) evenTermWeights(x);
+                })
+              }
+            />{" "}
+            Weighted terms (e.g. 30 / 30 / 40)
+          </label>
+        </div>
+      </section>
+
+      {g.terms.map((t, ti) => {
+        const sum = t.components.reduce((a, c) => a + (Number(c.weight) || 0), 0);
+        return (
+          <section key={ti} className="card">
+            <div className="spread">
+              <div className="row" style={{ flex: "1 1 260px" }}>
+                <input type="text" value={t.name} onChange={(e) => patch((x) => (x.terms[ti].name = e.target.value))} aria-label="Term name" style={{ flex: "1 1 160px", fontWeight: 700 }} />
+                {g.final_mode === "weighted" && (
+                  <label className="row small" style={{ margin: 0, fontWeight: 400 }}>
+                    <input type="number" min={0} max={100} step="0.01" value={t.weight} onChange={(e) => patch((x) => (x.terms[ti].weight = Number(e.target.value)))} style={{ width: 90 }} aria-label={`${t.name} weight in final grade`} />% of final
+                  </label>
+                )}
+              </div>
+              <div className="row">
+                <span className={`pill ${Math.abs(sum - 100) <= 0.01 ? "on" : "warn"}`}>{round(sum)}%</span>
+                <button
+                  className="btn btn-danger btn-small"
+                  disabled={g.terms.length <= 1}
+                  onClick={async () => {
+                    if (await confirmDialog(`Remove the term "${t.name}" from the scheme?`, { confirmLabel: "Remove term" })) patch((x) => x.terms.splice(ti, 1));
+                  }}
+                >
+                  Remove term
+                </button>
+              </div>
+            </div>
+            <div className="table-wrap mt">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    <th>What it includes (optional)</th>
+                    <th style={{ width: 110 }}>Weight %</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.components.map((c, ci) => (
+                    <tr key={ci}>
+                      <td>
+                        <input type="text" value={c.name} onChange={(e) => patch((x) => (x.terms[ti].components[ci].name = e.target.value))} aria-label="Part name" />
+                      </td>
+                      <td>
+                        <input type="text" value={c.detail ?? ""} onChange={(e) => patch((x) => (x.terms[ti].components[ci].detail = e.target.value))} aria-label="What it includes" />
+                      </td>
+                      <td>
+                        <input type="number" min={0} max={100} step="0.01" value={c.weight} onChange={(e) => patch((x) => (x.terms[ti].components[ci].weight = Number(e.target.value)))} aria-label="Weight" />
+                      </td>
+                      <td>
+                        <button className="icon-btn" aria-label="Remove part" disabled={t.components.length <= 1} onClick={() => patch((x) => x.terms[ti].components.splice(ci, 1))}>
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button className="btn btn-ghost btn-small mt" disabled={t.components.length >= 10} onClick={() => patch((x) => x.terms[ti].components.push({ name: "", weight: 0 }))}>
+              + Add part
+            </button>
+          </section>
+        );
+      })}
+
+      <div className="row">
+        <button
+          className="btn btn-ghost btn-small"
+          disabled={g.terms.length >= 6}
+          onClick={() =>
+            patch((x) => {
+              x.terms.push({ name: "", weight: 0, components: [{ name: "Weekly assessment", weight: 70 }, { name: "Exam", weight: 30 }] });
+              if (x.final_mode === "weighted") evenTermWeights(x);
+            })
+          }
+        >
+          + Add term
+        </button>
+        <button
+          className="btn btn-ghost btn-small"
+          onClick={async () => {
+            if (await confirmDialog("Reset to the default scheme (Prelim, Midterm, End-term; 70% weekly + 30% exam; final = average)? Nothing is saved until you press Save.", { confirmLabel: "Reset" }))
+              setG(clone(DEFAULT_GRADING));
+          }}
+        >
+          Reset to default
+        </button>
+      </div>
+
+      <section className="card">
+        <label>Note for students (optional)</label>
+        <input type="text" value={g.note ?? ""} placeholder="e.g. Passing grade is 3.0. Late reports lose 10% per day." onChange={(e) => patch((x) => (x.note = e.target.value))} />
+      </section>
+
+      {problems.length > 0 && (
+        <div className="notice bad">
+          {problems.map((p) => (
+            <div key={p}>{p}</div>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <button className="btn btn-accent" onClick={save} disabled={busy || !!problems.length || !dirty}>
+          {busy ? "Saving…" : "Save grading"}
+        </button>
+        {dirty && <span className="small error">Unsaved changes</span>}
+      </div>
+
+      <section className="card">
+        <h3>Preview: what students see</h3>
+        <GradingView grading={g} />
+      </section>
+    </div>
+  );
+}

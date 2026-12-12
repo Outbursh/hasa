@@ -82,9 +82,33 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Seed runs as the owner through RLS and is additive (fills only empty fields, adds missing weeks/lessons). Run 2026-12-12 on Earl's existing ME 322L (id 5fb459ff-2ecd-49a6-becd-923f07c51350, term "2nd Term", 1 section): Week 1 titled, 6 draft lessons added after his empty "Untitled lesson", Weeks 2–3 added hidden.
 - Module errata found (Week 1 example): Durand result printed "35.2.82" (correct 35.28); Simpson applied to 7 strips (odd, invalid).
 
+## Stage B: grading + lesson-range quizzes (branch `quizzes`, 2026-12-12)
+- Why: Chainage keys questions, settings, attempts and make-ups by **week number**, so topics spanning weeks (e.g. leveling over
+  Weeks 7, 8 and 10) needed patching ("irregular quizzes"). In Hasa a quiz is its own object covering **start lesson → end lesson**
+  (course order = week number, then position; backwards picks are normalised), drawing random active questions tagged to those lessons.
+- Migration `supabase/migrations/0003_hasa_grading_quizzes.sql`; dry run `supabase/tests/0003_quiz_dryrun.sql` (23/0, rolled back).
+  **Check whether 0003 has been applied** (list migrations) before relying on it.
+- Grading: `hasa_courses.grading` jsonb (validated by `hasa_grading_ok`): terms → parts with weights summing to 100; final = average
+  or weighted terms. Default = module style, 3 terms (Prelim / Midterm / End-term: weekly assessment 70% + exam 30%; final average),
+  per Earl. Teacher edits it in the course's **Grading** tab; lesson block type `grading` renders it live (`components/GradingView.tsx`).
+- Questions: `hasa_questions` (mc with 2–6 choices / numeric with ± pct or abs tolerance, unit, points, optional seconds, active).
+  Teachers only (RLS). Course tab **Question bank**.
+- Quizzes: `hasa_quizzes` (range, items, seconds/item, optional overall limit, attempts, leave limit, AI traps, open/close, term,
+  published, review_released). Course tab **Quizzes**; results at `/c/[id]/quizzes/[quizId]` (review per attempt, make-up grants, CSV).
+- Engine (SECURITY DEFINER; students never read questions or sessions): `hasa_quiz_start` (resume or new; random items; shuffled
+  choices; trap = a wrong displayed option / ±20–25% numeric), `hasa_quiz_current` (no answer key), `hasa_quiz_answer` (index must
+  match; late = after item time + 5 s grace → recorded, scores 0), `hasa_quiz_report` (open/leave/offline; every reopen after the
+  first and each leave/offline = +1 leave; over the limit → finalized 'leave_limit'), `hasa_quiz_results` (review only after release
+  or for teachers), `hasa_quiz_student_list`, `hasa_quiz_finalize_expired` (teacher results page calls it).
+- Student runner `/c/[id]/quiz/[quizId]`: one item at a time, countdown (server is the judge), auto-submit at 0, leave/offline
+  tracking (blur/visibility, online/offline), hidden trap text (`.trap`, aria-hidden).
+- Drafts: `scripts/me322l_week1_questions.py` → `supabase/seed/me322l_week1_questions.sql` (22 Week 1 questions, inactive) and swaps
+  the orientation lesson's grading text (block w1b009) for the live grading block.
+- Not in Stage B (Stage C): attendance gating, check-out QR, gradebook roll-up of quiz scores into terms, number generators.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
-`callout` (note | tip | warning, Markdown) | `divider`. Markdown is rendered without raw HTML. Types in `lib/types.ts`.
+`callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
 
 ## Decisions
 - Same Supabase project as Chainage (Free plan allows 2 active projects; students keep their accounts).

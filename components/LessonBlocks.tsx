@@ -5,7 +5,8 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import katex from "katex";
-import type { Block } from "@/lib/types";
+import type { Block, Grading } from "@/lib/types";
+import GradingView from "@/components/GradingView";
 
 /** Markdown with $inline$ and $$display$$ math. Raw HTML is never rendered. */
 export function Markdown({ children }: { children: string }) {
@@ -35,7 +36,7 @@ function Equation({ latex }: { latex: string }) {
 
 const calloutLabel = { note: "Note", tip: "Tip", warning: "Watch out" } as const;
 
-export default function LessonBlocks({ blocks }: { blocks: Block[] }) {
+export default function LessonBlocks({ blocks, grading }: { blocks: Block[]; grading?: Grading | null }) {
   if (!blocks?.length) return <p className="muted">This lesson has no content yet.</p>;
   return (
     <div className="lesson-body">
@@ -66,6 +67,8 @@ export default function LessonBlocks({ blocks }: { blocks: Block[] }) {
             );
           case "divider":
             return <hr key={b.id} />;
+          case "grading":
+            return <GradingView key={b.id} grading={grading} />;
           default:
             return null;
         }

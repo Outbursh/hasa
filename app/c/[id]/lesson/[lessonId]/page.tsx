@@ -103,7 +103,7 @@ function LessonPage() {
         </div>
       )}
       <h1 style={{ marginTop: ".3rem" }}>{lesson.title}</h1>
-      <LessonBlocks blocks={lesson.blocks} />
+      <LessonBlocks blocks={lesson.blocks} grading={course?.grading} />
       <nav className="spread mt-lg" style={{ borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
         {prev ? (
           <Link href={`/c/${id}/lesson/${prev.id}`} className="small">

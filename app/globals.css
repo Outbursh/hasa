@@ -203,3 +203,19 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
 .dialog p { margin: 0 0 .8rem; color: var(--ink); }
 .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn-danger-solid:hover { background: #8f1d17; border-color: #8f1d17; }
+
+/* Quiz runner + review */
+.quiz-bar { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; position: sticky; top: 52px; z-index: 5; background: var(--paper); padding: .5rem 0; }
+.quiz-timer { font-family: var(--display); font-weight: 700; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.quiz-timer.low { color: var(--danger); }
+.quiz-item { position: relative; }
+.trap { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.choices { display: grid; gap: .5rem; margin-top: .8rem; }
+.choice { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: .6rem .7rem; cursor: pointer; font-weight: 400; background: #fff; }
+.choice:hover { border-color: var(--teal); }
+.choice.picked { border-color: var(--teal); background: var(--teal-soft); }
+.choice input { margin-top: .3rem; }
+.choice p { margin: 0; }
+.choice-letter { font-family: var(--display); font-weight: 700; min-width: 1.2rem; }
+.review-item { border-top: 1px solid var(--line); padding: .7rem 0; }
+.review-item p:last-child { margin-bottom: 0; }

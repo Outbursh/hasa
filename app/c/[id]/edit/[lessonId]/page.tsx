@@ -7,7 +7,7 @@ import { RequireAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
 import { confirmDialog } from "@/lib/dialog";
-import { newBlock, type Block, type BlockType, type Lesson } from "@/lib/types";
+import { newBlock, type Block, type BlockType, type Grading, type Lesson } from "@/lib/types";
 
 const ADDABLE: { type: BlockType; label: string }[] = [
   { type: "heading", label: "Heading" },
@@ -16,6 +16,7 @@ const ADDABLE: { type: BlockType; label: string }[] = [
   { type: "image", label: "Image" },
   { type: "callout", label: "Callout" },
   { type: "divider", label: "Divider" },
+  { type: "grading", label: "Grading table" },
 ];
 
 const AUTOSAVE_MS = 30_000;
@@ -113,6 +114,8 @@ function BlockFields({
       );
     case "divider":
       return <hr style={{ border: "none", borderTop: "2px dashed var(--line)" }} />;
+    case "grading":
+      return <p className="small muted" style={{ margin: 0 }}>Shows this course&apos;s grading scheme (edit it in the course&apos;s Grading tab).</p>;
   }
 }
 
@@ -130,6 +133,7 @@ function Editor() {
   const [loading, setLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
   const [preview, setPreview] = useState(true);
+  const [grading, setGrading] = useState<Grading | null>(null);
 
   // Refs so autosave and Ctrl+S always see the latest state.
   const state = useRef({ title, blocks, dirty, saving });
@@ -139,11 +143,13 @@ function Editor() {
     let active = true;
     (async () => {
       const sb = supabase();
-      const [l, t] = await Promise.all([
+      const [l, t, c] = await Promise.all([
         sb.from("hasa_lessons").select("*").eq("id", lessonId).eq("course_id", id).maybeSingle(),
         sb.rpc("hasa_is_teacher_of", { p_course: id }),
+        sb.from("hasa_courses").select("grading").eq("id", id).maybeSingle(),
       ]);
       if (!active) return;
+      setGrading((c.data?.grading as Grading | undefined) ?? null);
       if (l.error) setError(friendlyError(l.error));
       const les = (l.data as Lesson | null) ?? null;
       setLesson(les);
@@ -346,7 +352,7 @@ function Editor() {
         {preview && (
           <div className="preview-pane">
             <h1>{title || "Untitled lesson"}</h1>
-            <LessonBlocks blocks={blocks} />
+            <LessonBlocks blocks={blocks} grading={grading} />
           </div>
         )}
       </div>

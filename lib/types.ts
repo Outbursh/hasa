@@ -23,6 +23,69 @@ export interface Course {
   join_open: boolean;
   archived: boolean;
   created_at: string;
+  grading?: Grading;
+}
+
+export interface GradingComponent {
+  name: string;
+  weight: number;
+  detail?: string;
+}
+export interface GradingTerm {
+  name: string;
+  weight: number;
+  components: GradingComponent[];
+}
+export interface Grading {
+  final_mode: "average" | "weighted";
+  note?: string;
+  terms: GradingTerm[];
+}
+
+export interface Question {
+  id: string;
+  course_id: string;
+  lesson_id: string | null;
+  kind: "mc" | "numeric";
+  prompt: string;
+  choices: string[];
+  correct: { index?: number; value?: number; tol?: number; tol_type?: "pct" | "abs"; unit?: string };
+  explanation: string | null;
+  points: number;
+  seconds: number | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface Quiz {
+  id: string;
+  course_id: string;
+  title: string;
+  instructions: string | null;
+  start_lesson_id: string;
+  end_lesson_id: string;
+  term: string | null;
+  item_count: number;
+  item_seconds: number;
+  time_limit_minutes: number | null;
+  max_attempts: number;
+  max_leaves: number;
+  trap_enabled: boolean;
+  review_released: boolean;
+  published: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  created_at: string;
+}
+
+/** Lessons in course order (week number, then position), the order quiz ranges use. */
+export interface OrderedLesson {
+  id: string;
+  title: string;
+  week_id: string;
+  week_number: number;
+  position: number;
+  published: boolean;
 }
 
 export interface Section {
@@ -57,7 +120,8 @@ export type Block =
   | { id: string; type: "equation"; latex: string }
   | { id: string; type: "image"; url: string; alt: string; caption: string }
   | { id: string; type: "callout"; tone: "note" | "tip" | "warning"; md: string }
-  | { id: string; type: "divider" };
+  | { id: string; type: "divider" }
+  | { id: string; type: "grading" };
 
 export type BlockType = Block["type"];
 
@@ -81,6 +145,8 @@ export function newBlock(type: BlockType): Block {
     case "callout":
       return { id, type, tone: "note", md: "" };
     case "divider":
+      return { id, type };
+    case "grading":
       return { id, type };
   }
 }

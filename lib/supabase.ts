@@ -33,6 +33,16 @@ export function friendlyError(err: unknown): string {
     school_required: "Please enter your school.",
     "Invalid login credentials": "Wrong email or password.",
     "Failed to fetch": "Can't reach the server. Check your internet connection and try again.",
+    quiz_not_available: "This quiz isn't available to you.",
+    quiz_not_open_yet: "This quiz hasn't opened yet.",
+    quiz_closed: "This quiz has closed.",
+    no_attempts_left: "You've used all your attempts for this quiz. Ask your teacher if you need a make-up.",
+    no_questions: "This quiz has no active questions in its lesson range yet.",
+    lesson_not_in_course: "That lesson isn't part of this course.",
+    hasa_courses_grading_ok: "The grading scheme isn't valid: each term's parts must add up to 100%.",
+    hasa_questions_shape: "Check the question: multiple choice needs 2–6 choices and a correct one; numeric needs an answer and a tolerance.",
+    hasa_quizzes_start_lesson_id_fkey: "This lesson is the start or end of a quiz. Change or delete that quiz first.",
+    hasa_quizzes_end_lesson_id_fkey: "This lesson is the start or end of a quiz. Change or delete that quiz first.",
   };
   for (const [k, v] of Object.entries(map)) if (raw.includes(k)) return v;
   if (raw.includes("duplicate key") && raw.includes("hasa_weeks")) return "That week number already exists.";
