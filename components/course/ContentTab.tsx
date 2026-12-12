@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Lesson, Week } from "@/lib/types";
+import { confirmDialog } from "@/lib/dialog";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published" | "updated_at">;
 
@@ -154,12 +155,12 @@ export default function ContentTab({ course }: { course: Course }) {
     const msg = count
       ? `Delete Week ${w.number} and its ${count} lesson(s)? This can't be undone. (Hiding the week keeps it but removes it from students' view.)`
       : `Delete Week ${w.number}?`;
-    if (!window.confirm(msg)) return;
+    if (!(await confirmDialog(msg, { danger: count > 0, confirmLabel: "Delete week" }))) return;
     await run(() => supabase().from("hasa_weeks").delete().eq("id", w.id));
   }
 
   async function deleteLesson(l: LessonLite) {
-    if (!window.confirm(`Delete the lesson "${l.title}"? This can't be undone. (Hiding it keeps it but removes it from students' view.)`)) return;
+    if (!(await confirmDialog(`Delete the lesson "${l.title}"? This can't be undone. (Unpublishing keeps it but removes it from students' view.)`, { danger: true, confirmLabel: "Delete lesson" }))) return;
     await run(() => supabase().from("hasa_lessons").delete().eq("id", l.id));
   }
 

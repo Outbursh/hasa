@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { RequireAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
+import { confirmDialog } from "@/lib/dialog";
 import { newBlock, type Block, type BlockType, type Lesson } from "@/lib/types";
 
 const ADDABLE: { type: BlockType; label: string }[] = [
@@ -117,6 +118,7 @@ function BlockFields({
 
 function Editor() {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
+  const router = useRouter();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [title, setTitle] = useState("");
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -221,10 +223,10 @@ function Editor() {
     [next[i], next[j]] = [next[j], next[i]];
     edit(next);
   }
-  function remove(i: number) {
+  async function remove(i: number) {
     const b = blocks[i];
     const hasContent = b.type !== "divider" && Object.entries(b).some(([k, v]) => k !== "id" && k !== "type" && typeof v === "string" && v.trim());
-    if (hasContent && !window.confirm("Remove this block?")) return;
+    if (hasContent && !(await confirmDialog("Remove this block? You can't undo this, but nothing is saved until the next save.", { confirmLabel: "Remove" }))) return;
     edit(blocks.filter((_, k) => k !== i));
   }
 
@@ -273,8 +275,14 @@ function Editor() {
           <Link
             href={`/c/${id}?tab=content`}
             className="small"
-            onClick={(e) => {
-              if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) e.preventDefault();
+            onClick={async (e) => {
+              if (!dirty) return;
+              e.preventDefault();
+              if (await confirmDialog("You have unsaved changes. Leave without saving?", { confirmLabel: "Leave", danger: true })) {
+                state.current.dirty = false;
+                setDirty(false);
+                router.push(`/c/${id}?tab=content`);
+              }
             }}
           >
             ← Weeks &amp; lessons

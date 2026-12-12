@@ -8,6 +8,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import Header from "@/components/Header";
+import { DialogHost } from "@/lib/dialog";
 
 export const metadata: Metadata = {
   title: "Hasa — sharpen what you learn",
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Header />
           <main className="page">{children}</main>
+          <DialogHost />
         </AuthProvider>
       </body>
     </html>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { displayName, type Course, type Profile } from "@/lib/types";
+import { confirmDialog } from "@/lib/dialog";
 
 interface Req {
   user_id: string;
@@ -61,7 +62,7 @@ function Admin() {
 
   async function setRole(u: Profile, role: "student" | "teacher") {
     if (u.id === profile?.id) return;
-    if (!window.confirm(`Change ${displayName(u)} to ${role}?`)) return;
+    if (!(await confirmDialog(`Change ${displayName(u)} to ${role}?`, { confirmLabel: `Make ${role}` }))) return;
     setBusyId(u.id);
     const { error: err } = await supabase().from("hasa_profiles").update({ platform_role: role }).eq("id", u.id);
     setBusyId(null);

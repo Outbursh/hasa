@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { displayName, type Course, type Profile, type Section } from "@/lib/types";
+import { confirmDialog } from "@/lib/dialog";
 
 interface Row {
   user_id: string;
@@ -151,8 +152,8 @@ export default function RosterTab({ course }: { course: Course }) {
                       <button
                         className="btn btn-danger btn-small"
                         disabled={busyId === r.user_id}
-                        onClick={() => {
-                          if (window.confirm(`Drop ${displayName(r.profile)} from this course? You can restore them later.`)) update(r, { status: "dropped" });
+                        onClick={async () => {
+                          if (await confirmDialog(`Drop ${displayName(r.profile)} from this course? You can restore them later.`, { confirmLabel: "Drop" })) update(r, { status: "dropped" });
                         }}
                       >
                         Drop

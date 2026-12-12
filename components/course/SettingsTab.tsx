@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Section } from "@/lib/types";
+import { confirmDialog, copyText, promptDialog } from "@/lib/dialog";
 
 export default function SettingsTab({ course, onChange, isOwner }: { course: Course; onChange: () => Promise<void> | void; isOwner: boolean }) {
   const router = useRouter();
@@ -58,12 +59,9 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
   }
 
   async function copy(text: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(what);
       setTimeout(() => setCopied(null), 1500);
-    } catch {
-      window.prompt("Copy this:", text);
     }
   }
 
@@ -110,13 +108,13 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
 
   async function deleteSection(s: Section) {
     const n = counts[s.id] ?? 0;
-    if (!window.confirm(n ? `Delete section ${s.name}? Its ${n} student(s) stay in the course with no section.` : `Delete section ${s.name}?`)) return;
+    if (!(await confirmDialog(n ? `Delete section ${s.name}? Its ${n} student(s) stay in the course with no section.` : `Delete section ${s.name}?`, { confirmLabel: "Delete section" }))) return;
     const ok = await act(() => supabase().from("hasa_sections").delete().eq("id", s.id));
     if (ok) await loadSections();
   }
 
   async function newCode() {
-    if (!window.confirm("Make a new join code? The old code and join link stop working; students already enrolled stay enrolled.")) return;
+    if (!(await confirmDialog("Make a new join code? The old code and join link stop working; students already enrolled stay enrolled.", { confirmLabel: "New code" }))) return;
     const ok = await act(() => supabase().rpc("hasa_new_join_code", { p_course: course.id }), "New join code created.");
     if (ok) await onChange();
   }
@@ -130,14 +128,17 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
     const msgText = course.archived
       ? "Restore this course? It goes back to the active list."
       : "Archive this course? It moves to the archived list and nobody can join with its code. Lessons and students are kept.";
-    if (!window.confirm(msgText)) return;
+    if (!(await confirmDialog(msgText, { confirmLabel: course.archived ? "Restore" : "Archive" }))) return;
     const ok = await act(() => supabase().from("hasa_courses").update({ archived: !course.archived }).eq("id", course.id));
     if (ok) await onChange();
   }
 
   async function deleteCourse() {
-    const typed = window.prompt(
-      `Delete ${course.code} — ${course.title} permanently?\nAll weeks, lessons, sections and enrollments are removed. This can't be undone.\nArchiving is the safer choice.\n\nType the course code (${course.code}) to confirm:`,
+    const typed = await promptDialog(
+      `All weeks, lessons, sections and enrollments are removed. This can't be undone. Archiving is the safer choice.
+
+Type the course code (${course.code}) to confirm.`,
+      { title: `Delete ${course.code} permanently?`, placeholder: course.code, confirmLabel: "Delete course", danger: true },
     );
     if (typed === null) return;
     if (typed.trim() !== course.code) return setError("The course code didn't match, so nothing was deleted.");

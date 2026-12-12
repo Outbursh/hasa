@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { supabase, friendlyError } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
+import { confirmDialog, copyText, promptDialog } from "@/lib/dialog";
 import {
   CAPTURE_HOURS,
   MAX_PATTERNS,
@@ -56,12 +57,9 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
       type="button"
       className="btn btn-ghost btn-small"
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
+        if (await copyText(text)) {
           setDone(true);
           setTimeout(() => setDone(false), 1200);
-        } catch {
-          window.prompt("Copy this:", text);
         }
       }}
     >
@@ -251,7 +249,7 @@ function Vault() {
 
   async function captureOn() {
     if (!cfg || busy) return;
-    if (captureOnInDb && !window.confirm("Make a new capture key? Devices using the old QR/link stop saving accounts.")) return;
+    if (captureOnInDb && !(await confirmDialog("Make a new capture key? Devices using the old QR/link stop saving accounts.", { confirmLabel: "New key" }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -307,7 +305,7 @@ function Vault() {
   }
 
   async function deleteAccount(row: Opened) {
-    if (!window.confirm(`Delete the test account ${row.email}? Its Hasa enrollments and data are removed too. This can't be undone.`)) return;
+    if (!(await confirmDialog(`Delete the test account ${row.email}? Its Hasa enrollments and data are removed too. This can't be undone.`, { danger: true, confirmLabel: "Delete account" }))) return;
     setBusy(true);
     const { error: err } = await supabase().rpc("hasa_vault_delete_account", { p_user: row.user_id });
     setBusy(false);
@@ -320,15 +318,16 @@ function Vault() {
   }
 
   async function removeEntry(row: Opened) {
-    if (!window.confirm(`Remove ${row.email} from the vault? The account itself stays; only the saved login is forgotten.`)) return;
+    if (!(await confirmDialog(`Remove ${row.email} from the vault? The account itself stays; only the saved login is forgotten.`, { confirmLabel: "Remove" }))) return;
     const { error: err } = await supabase().from("hasa_vault_entries").delete().eq("id", row.id);
     if (err) return setError(friendlyError(err));
     await loadEntries();
   }
 
   async function resetVault() {
-    const typed = window.prompt(
-      "Reset the vault?\nEvery saved test login is deleted and can't be recovered. The test accounts themselves stay.\nUse this if you forgot the vault password.\n\nType RESET to confirm:",
+    const typed = await promptDialog(
+      "Every saved test login is deleted and can't be recovered. The test accounts themselves stay. Use this if you forgot the vault password.\n\nType RESET to confirm.",
+      { title: "Reset the vault?", placeholder: "RESET", confirmLabel: "Reset vault", danger: true },
     );
     if (typed !== "RESET") return;
     setBusy(true);
