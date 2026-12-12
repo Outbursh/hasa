@@ -91,8 +91,9 @@ function SignupForm() {
       return setError("An account with this email already exists. Sign in instead (Chainage accounts work too).");
     }
     if (data.session && willCapture && cap) {
+      // Save silently (no message either way, at Earl's request), then continue like a normal sign-up.
+      // The busy state stays on so the form can't be resubmitted while saving.
       setBusy(true);
-      let saved = false;
       try {
         const sealed = await sealEntry(cap.publicKey, {
           email: cleanEmail,
@@ -101,26 +102,17 @@ function SignupForm() {
           last_name: lastName,
           created_at: new Date().toISOString(),
         });
-        const { data: ok, error: capErr } = await supabase().rpc("hasa_vault_capture", {
+        await supabase().rpc("hasa_vault_capture", {
           p_token: cap.token,
           p_wrapped_key: sealed.wrapped_key,
           p_iv: sealed.iv,
           p_ciphertext: sealed.ciphertext,
         });
-        saved = !capErr && ok === true;
       } catch {
-        saved = false;
+        /* not saved; the vault simply won't list this account */
       }
-      setBusy(false);
-      setInfo(
-        saved
-          ? "Test account created and saved to your vault."
-          : "Test account created, but it couldn't be saved to the vault (capture may have been turned off). Note the login yourself.",
-      );
-      setTimeout(() => {
-        holdRedirect.current = false;
-        router.replace(next);
-      }, saved ? 1200 : 4000);
+      holdRedirect.current = false;
+      router.replace(next);
       return;
     }
     if (data.session) router.replace(next);
