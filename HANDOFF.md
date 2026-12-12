@@ -142,7 +142,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   add redirect URI `https://ryanmyywhrcdgdbdzwup.supabase.co/auth/v1/callback`); Auth → URL Configuration → Redirect URLs must include
   `https://hasa-two.vercel.app/**` — **check whether it does**; if not, Supabase sends users to the Site URL (Chainage) instead.
 - Migration `0006_hasa_google_signin.sql`: Chainage's `handle_new_user` also skips non-email providers, so Google users don't get a
-  Chainage profile. **Check whether 0006 has been applied** before Google sign-in is used (Chainage production: needs Earl's go).
+  Chainage profile. Applied 2026-12-12 as `hasa_0006_google_signin` (Earl's go). Rolled-back live check: google_skipped=t,
+  email_profiled=t, hasa_skipped=t. Security advisor: nothing new.
 - Account linking: Supabase links a Google login to an existing account with the same (confirmed) email, so students keep their progress.
   Caution: Chainage's `auto_confirm_email` trigger confirms every email sign-up without proof of ownership, so an account made with
   someone else's email would be linked when the real owner uses Google. Check whether to stop auto-confirm (affects Chainage).
