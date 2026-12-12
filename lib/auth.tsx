@@ -29,7 +29,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Creates the Hasa profile on first sign-in (a Chainage admin becomes a Hasa admin).
-    const { data, error } = await supabase().rpc("hasa_ensure_profile");
+    // Google sign-in fires two auth events at once, so two calls can race to create the profile.
+    // The loser gets a duplicate-key error; by then the row exists, so one retry returns it.
+    let { data, error } = await supabase().rpc("hasa_ensure_profile");
+    if (error && (error.code === "23505" || /duplicate key/i.test(error.message))) {
+      ({ data, error } = await supabase().rpc("hasa_ensure_profile"));
+    }
     if (error) {
       setProfileError(friendlyError(error));
       setProfile(null);
