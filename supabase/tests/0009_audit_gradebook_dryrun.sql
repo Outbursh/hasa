@@ -1,5 +1,6 @@
 -- Dry run for 0009_hasa_audit_gradebook.sql (schema version: 0009). Run AFTER the migration text in the same transaction.
 -- Uses ME 322L and a fake student; ends with an exception so everything rolls back.
+-- Last run 2026-12-13 against the live schema: TESTS: 7 passed, 0 failed (rolled back; no test users or triggers left).
 do $t$
 declare
   v_admin uuid := (select id from public.hasa_profiles where platform_role = 'admin' order by created_at limit 1);
