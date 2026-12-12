@@ -44,7 +44,7 @@ interface Opened extends EntryRow {
 }
 
 const deleteErrors: Record<string, string> = {
-  has_chainage_profile: "This account also has a Chainage profile, so it isn't deleted from here.",
+  has_chainage_profile: "This account is also used by another app on the same database, so it isn't deleted from here.",
   owns_courses: "This account owns a Hasa course. Delete or hand over its courses first.",
   not_a_test_account: "This doesn't look like a test account, so it wasn't deleted.",
   not_in_vault: "This account isn't in the vault.",

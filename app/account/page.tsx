@@ -45,7 +45,7 @@ function Account() {
     if (error) return setPwMsg({ ok: false, text: friendlyError(error) });
     setPw("");
     setPw2("");
-    setPwMsg({ ok: true, text: "Password changed. It applies to Chainage too, since the account is shared." });
+    setPwMsg({ ok: true, text: "Password changed." });
   }
 
   return (

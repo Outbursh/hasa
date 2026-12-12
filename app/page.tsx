@@ -20,7 +20,6 @@ export default function Home() {
         <h1>Weekly lessons and honest quizzes, in one place.</h1>
         <p>
           Teachers build their course week by week. Students join with a code, read the lesson, and test themselves.
-          Grew out of Chainage, the CE 212 surveying portal at TUP Visayas.
         </p>
         <div className="row mt">
           <Link className="btn btn-accent" href="/signup">
@@ -31,7 +30,7 @@ export default function Home() {
           </Link>
         </div>
         <p className="small muted mt">
-          Already have a Chainage account? Sign in with the same email and password. New here? <Link href="/guide">Read the guide</Link>.
+          New here? <Link href="/guide">Read the guide</Link>.
         </p>
       </section>
       <section className="features">

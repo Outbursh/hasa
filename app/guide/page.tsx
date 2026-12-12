@@ -19,7 +19,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
     steps: [
       {
         title: "Create your account (or sign in)",
-        body: "Use your real first and last name so your teacher can find you on the class list. If you already have a Chainage account, sign in with the same email and password.",
+        body: "Use your real first and last name so your teacher can find you on the class list.",
         link: { href: "/signup", label: "Create account" },
       },
       {
@@ -44,7 +44,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       "Don't see a lesson? Your teacher hasn't opened that week yet.",
       "Picked the wrong section? Ask your teacher; they can move you.",
       "Joined but can't see the course yet? Your teacher hasn't accepted your request.",
-      "Forgot your password? Use “Forgot password?” on the sign-in page. Since accounts are shared, the change applies to Chainage too.",
+      "Forgot your password? Use “Forgot password?” on the sign-in page.",
       "Hasa works on phones. Add it to your home screen from your browser's menu for quick access.",
       "Are you a teacher? Press “Request teacher access” on your Courses page. Once an administrator approves it, the teacher guide appears here.",
     ],
@@ -90,7 +90,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       "Keep a week hidden while you're still writing it. Hidden weeks are invisible to students.",
       "Archive the course at the end of the term instead of deleting it. Everything is kept and can be restored.",
       "Images up to 5 MB can be uploaded straight into a lesson.",
-      "Quizzes that resist cheating and AI shortcuts (as in Chainage) are coming in the next update.",
+      "Quizzes pick questions from a lesson range you choose, one item at a time with a timer. Leaving the page and AI-assisted answers are flagged for you in the results.",
     ],
   },
   admin: {

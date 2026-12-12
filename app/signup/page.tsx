@@ -82,13 +82,13 @@ function SignupForm() {
     setBusy(false);
     if (err) {
       if (err.message.toLowerCase().includes("already registered")) {
-        return setError("An account with this email already exists. Sign in instead (Chainage accounts work too).");
+        return setError("An account with this email already exists. Sign in instead.");
       }
       return setError(friendlyError(err));
     }
     // Supabase hides existing emails by returning a user with no identities.
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
-      return setError("An account with this email already exists. Sign in instead (Chainage accounts work too).");
+      return setError("An account with this email already exists. Sign in instead.");
     }
     if (data.session && willCapture && cap) {
       // Save silently (no message either way, at Earl's request), then continue like a normal sign-up.

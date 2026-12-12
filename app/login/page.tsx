@@ -35,7 +35,6 @@ function LoginForm() {
   return (
     <div className="narrow card">
       <h1>Sign in</h1>
-      <p className="muted small">Chainage accounts work here too: same email, same password.</p>
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="email">Email</label>
