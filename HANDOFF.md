@@ -79,7 +79,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   It is marked "not for reproduction", so lesson text, examples and figures are original; only formulas/instrument facts come from it.
 - Content as code: `scripts/me322l_week1_content.py` → `supabase/seed/me322l_week1.sql` (asserts every number);
   figures from `scripts/me322l_week1_figures.py` → `public/lessons/me322l/*.svg` (served by the app, referenced as /lessons/...).
-- Seed runs as the owner through RLS; weeks hidden + lessons draft until Earl reviews and publishes.
+- Seed runs as the owner through RLS and is additive (fills only empty fields, adds missing weeks/lessons). Run 2026-12-12 on Earl's existing ME 322L (id 5fb459ff-2ecd-49a6-becd-923f07c51350, term "2nd Term", 1 section): Week 1 titled, 6 draft lessons added after his empty "Untitled lesson", Weeks 2–3 added hidden.
 - Module errata found (Week 1 example): Durand result printed "35.2.82" (correct 35.28); Simpson applied to 7 strips (odd, invalid).
 
 ## Lesson blocks
