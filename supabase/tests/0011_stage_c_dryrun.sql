@@ -1,5 +1,5 @@
 -- Dry run for 0011_hasa_stage_c.sql (schema version: 0011). Run AFTER the migration text in the same transaction.
--- Fake users: owner teacher, second teacher, outsider teacher, students in sections A/B, a student who never checks in.
+-- Run 2026-12-13 #1: 27/9 (variant 'v' appended as a separate item: bracket bug in hasa_quiz_start, fixed). Fake users: owner teacher, second teacher, outsider teacher, students in sections A/B, a student who never checks in.
 do $t$
 declare
   v_admin uuid := (select id from public.hasa_profiles where platform_role = 'admin' order by created_at limit 1);
@@ -153,18 +153,23 @@ begin
   cur := public.hasa_quiz_current(sess);
   execute 'reset role';
   select items->0 into it from public.hasa_quiz_sessions where id = sess;
+  if (select jsonb_array_length(items) from public.hasa_quiz_sessions where id = sess) = 1 then pass := pass + 1; else fail := fail + 1; failed := failed || ' item_count'; end if;
   if it ? 'v' and cur->>'prompt' = (select variants->((it->>'v')::int)->>'prompt' from public.hasa_questions where id = v_qnum) and cur->>'prompt' not like '%{a}%'
   then pass := pass + 1; else fail := fail + 1; failed := failed || ' variant_prompt=' || coalesce(cur->>'prompt', 'null'); end if;
   if (it->>'trap')::numeric <> (select (variants->((it->>'v')::int)->>'value')::numeric from public.hasa_questions where id = v_qnum)
   then pass := pass + 1; else fail := fail + 1; failed := failed || ' trap_equals_answer'; end if;
+  select variants->((it->>'v')::int)->>'value' into v_ans from public.hasa_questions where id = v_qnum;   -- read as owner: students can't see keys
   perform set_config('request.jwt.claims', json_build_object('sub', v_s1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
-  perform public.hasa_quiz_answer(sess, 0, (select variants->((it->>'v')::int)->>'value' from public.hasa_questions where id = v_qnum));
+  perform public.hasa_quiz_answer(sess, 0, v_ans);
   r := public.hasa_quiz_results(sess);
   j := public.hasa_quiz_student_list(v_course);
   execute 'reset role';
   if (select score = 1 and total = 1 and checkout_code ~ '^[A-Z0-9]{6}$' from public.hasa_quiz_sessions where id = sess) then pass := pass + 1; else fail := fail + 1; failed := failed || ' variant_graded'; end if;
   select checkout_code into v_code from public.hasa_quiz_sessions where id = sess;
+  select format('ans=%s score=%s/%s sub=%s by=%s code=%s req=%s items=%s answers=%s', v_ans, s.score, s.total, s.submitted_at is not null, s.finalized_by,
+                s.checkout_code, q.require_checkout, jsonb_array_length(s.items), s.answers)
+    into diag from public.hasa_quiz_sessions s join public.hasa_quizzes q on q.id = s.quiz_id where s.id = sess;
   if (r->>'checkout_required')::boolean and r->>'checkout_code' = v_code and r->'score' is null then pass := pass + 1; else fail := fail + 1; failed := failed || ' results_before_checkout=' || r::text; end if;
   if j->0->>'pending_checkout' = v_code and j->0->'best' = 'null'::jsonb then pass := pass + 1; else fail := fail + 1; failed := failed || ' list_pending=' || (j->0)::text; end if;
 
@@ -176,10 +181,12 @@ begin
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', v_t2, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
-  j := public.hasa_quiz_checkout(lower(v_code));
-  r := public.hasa_quiz_checkout(v_code);
+  begin
+    j := public.hasa_quiz_checkout(lower(v_code));
+    r := public.hasa_quiz_checkout(v_code);
+  exception when others then j := jsonb_build_object('err', sqlerrm); r := '{}'::jsonb; end;
   execute 'reset role';
-  if j->>'name' = 'Student One' and (j->>'score')::numeric = 1 and not (j->>'already')::boolean and (r->>'already')::boolean then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout=' || j::text; end if;
+  if j->>'name' = 'Student One' and (j->>'score')::numeric = 1 and not (j->>'already')::boolean and (r->>'already')::boolean then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout=' || j::text || ' [' || coalesce(diag, 'no diag') || ']'; end if;
   if exists (select 1 from public.hasa_audit_log where id > t0 and action = 'checked_out' and entity_id = sess and actor = v_t2) then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout_log'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', v_s1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

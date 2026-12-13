@@ -282,8 +282,9 @@ begin
         trap := to_jsonb(trim(to_char(round(val * (case when random() < 0.5 then 1.25 else 0.8 end), 2), 'FM999999999990.99')));
       end if;
     end if;
-    items := items || jsonb_build_object('q', q.id, 'order', ord, 'trap', trap, 'seconds', coalesce(q.seconds, qz.item_seconds))
-                   || case when v is null then '{}'::jsonb else jsonb_build_object('v', v) end;
+    -- brackets matter: array || object || object would append the 'v' object as a separate item
+    items := items || (jsonb_build_object('q', q.id, 'order', ord, 'trap', trap, 'seconds', coalesce(q.seconds, qz.item_seconds))
+                       || case when v is null then '{}'::jsonb else jsonb_build_object('v', v) end);
   end loop;
   select coalesce(max(attempt_no), 0) + 1 into n_attempt from public.hasa_quiz_sessions where quiz_id = p_quiz and user_id = auth.uid();
   insert into public.hasa_quiz_sessions (quiz_id, user_id, attempt_no, items, deadline, item_started_at)
