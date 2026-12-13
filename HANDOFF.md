@@ -130,6 +130,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Masters in `public/brand/` (horizontal, stacked, mark, each with `-white`). Icons: `app/favicon.ico`, `app/icon.svg`,
   `app/apple-icon.png`, `public/icon-192/512/512-maskable.png`, `app/manifest.ts`. Link preview: `app/opengraph-image.png`.
   `metadataBase` set to https://hasa-two.vercel.app (change when the custom domain arrives).
+- 2026-12-13: app icons enlarged at Earl's request (weave was too small on the Android home screen): diamond now spans ~78% of the
+  tile (76% on the maskable icon, inside Android's safe zone), lines 6.5 units. Favicon unchanged.
 - Site palette (globals.css) was NOT changed to the logo colors; only the logo assets were added.
 
 ## Google sign-in (main, 2026-12-12)
