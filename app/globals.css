@@ -255,3 +255,18 @@ details.preview summary { cursor: pointer; font-weight: 700; }
 .q-preview .choices { list-style: none; margin: .2rem 0; padding: 0; }
 .q-preview .key { color: var(--teal); }
 @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* Review notes */
+.review-card { border-left: 4px solid var(--line); }
+.review-card.sev-warning { border-left-color: var(--accent); }
+.review-card.sev-serious { border-left-color: var(--danger); }
+.review-card.closed { opacity: .75; border-left-color: var(--teal); }
+.review-detail { background: #faf6ee; border-radius: 8px; padding: .5rem .75rem; margin: .6rem 0; }
+.thread { list-style: none; margin: .7rem 0; padding: 0; border-top: 1px solid var(--line); }
+.thread .msg { padding: .5rem 0; border-bottom: 1px solid #eee5d4; }
+.thread .msg.fixed { background: var(--teal-soft); padding: .5rem .6rem; }
+.thread .msg.disagree { background: var(--warn-soft); padding: .5rem .6rem; }
+.thread .msg.decision { background: #f1ede4; padding: .5rem .6rem; }
+.reply textarea { width: 100%; min-height: 4.5rem; margin: .4rem 0; font-family: inherit; }
+.stats-row { margin: .4rem 0 .2rem; }
+a.pill { text-decoration: none; }

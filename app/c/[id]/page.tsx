@@ -14,8 +14,9 @@ import QuestionBankTab from "@/components/course/QuestionBankTab";
 import QuizzesTab from "@/components/course/QuizzesTab";
 import GradingTab from "@/components/course/GradingTab";
 import GradebookTab from "@/components/course/GradebookTab";
+import ReviewsTab from "@/components/course/ReviewsTab";
 
-type Tab = "content" | "bank" | "quizzes" | "roster" | "grading" | "gradebook" | "settings" | "student";
+type Tab = "content" | "bank" | "quizzes" | "roster" | "grading" | "gradebook" | "reviews" | "settings" | "student";
 const TABS: { id: Tab; label: string }[] = [
   { id: "content", label: "Weeks & lessons" },
   { id: "bank", label: "Question bank" },
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "roster", label: "Students" },
   { id: "grading", label: "Grading" },
   { id: "gradebook", label: "Gradebook" },
+  { id: "reviews", label: "Reviews" },
   { id: "settings", label: "Sections & joining" },
   { id: "student", label: "Student view" },
 ];
@@ -35,6 +37,7 @@ function CoursePage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [isTeacher, setIsTeacher] = useState(false);
   const [waiting, setWaiting] = useState(0);
+  const [openReviews, setOpenReviews] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const initial = (params.get("tab") as Tab) || "content";
@@ -52,6 +55,8 @@ function CoursePage() {
     if (t.data === true) {
       const p = await sb.from("hasa_enrollments").select("user_id", { count: "exact", head: true }).eq("course_id", id).eq("status", "pending");
       setWaiting(p.count ?? 0);
+      const rv = await sb.from("hasa_reviews").select("id", { count: "exact", head: true }).eq("course_id", id).in("status", ["open", "teacher_replied"]);
+      setOpenReviews(rv.count ?? 0);
     }
     setLoading(false);
   }, [id]);
@@ -100,6 +105,7 @@ function CoursePage() {
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => choose(t.id)}>
                 {t.label}
                 {t.id === "roster" && waiting > 0 && <span className="pill warn" style={{ marginLeft: ".35rem" }}>{waiting}</span>}
+                {t.id === "reviews" && openReviews > 0 && <span className="pill warn" style={{ marginLeft: ".35rem" }}>{openReviews}</span>}
               </button>
             ))}
           </div>
@@ -109,6 +115,7 @@ function CoursePage() {
           {tab === "roster" && <RosterTab course={course} onChange={load} />}
           {tab === "grading" && <GradingTab course={course} onChange={load} />}
           {tab === "gradebook" && <GradebookTab course={course} />}
+          {tab === "reviews" && <ReviewsTab course={course} onChange={load} />}
           {tab === "settings" && <SettingsTab course={course} onChange={load} isOwner={course.owner_id === profile?.id || profile?.platform_role === "admin"} />}
           {tab === "student" && (
             <>

@@ -25,6 +25,7 @@ export interface Course {
   created_at: string;
   grading?: Grading;
   join_approval?: boolean;
+  level?: "college" | "jhs" | "shs";
 }
 
 export interface GradingComponent {

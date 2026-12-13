@@ -80,7 +80,10 @@ function Admin() {
 
   return (
     <div>
-      <h1>Admin</h1>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h1>Admin</h1>
+        <Link className="btn btn-ghost btn-small" href="/admin/reviews">Lesson reviews</Link>
+      </div>
       {error && <div className="notice bad">{error}</div>}
       <div className="tabs">
         <button className={tab === "requests" ? "active" : ""} onClick={() => setTab("requests")}>

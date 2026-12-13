@@ -132,6 +132,7 @@ function Editor() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
+  const [openNotes, setOpenNotes] = useState(0);
   const [preview, setPreview] = useState(true);
   const [grading, setGrading] = useState<Grading | null>(null);
 
@@ -143,12 +144,14 @@ function Editor() {
     let active = true;
     (async () => {
       const sb = supabase();
-      const [l, t, c] = await Promise.all([
+      const [l, t, c, rv] = await Promise.all([
         sb.from("hasa_lessons").select("*").eq("id", lessonId).eq("course_id", id).maybeSingle(),
         sb.rpc("hasa_is_teacher_of", { p_course: id }),
         sb.from("hasa_courses").select("grading").eq("id", id).maybeSingle(),
+        sb.from("hasa_reviews").select("id", { count: "exact", head: true }).eq("lesson_id", lessonId).in("status", ["open", "teacher_replied"]),
       ]);
       if (!active) return;
+      setOpenNotes(rv.count ?? 0);
       setGrading((c.data?.grading as Grading | undefined) ?? null);
       if (l.error) setError(friendlyError(l.error));
       const les = (l.data as Lesson | null) ?? null;
@@ -293,6 +296,11 @@ function Editor() {
           >
             ← Weeks &amp; lessons
           </Link>
+          {openNotes > 0 && (
+            <Link className="pill warn" href={`/c/${id}?tab=reviews`}>
+              {openNotes} review note{openNotes === 1 ? "" : "s"} on this lesson
+            </Link>
+          )}
           <div className="row">
             <span className={`small ${dirty ? "error" : "muted"}`}>{status}</span>
             <label className="checkbox small">

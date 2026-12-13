@@ -224,12 +224,20 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   const [editing, setEditing] = useState<(Draft & { course_id?: string }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [flags, setFlags] = useState<Map<string, { hold: boolean; n: number }>>(new Map());
 
   const load = useCallback(async () => {
-    const [{ lessons: ls, error: e1 }, q] = await Promise.all([
+    const [{ lessons: ls, error: e1 }, q, rv] = await Promise.all([
       loadOrderedLessons(course.id),
       supabase().from("hasa_questions").select("*").eq("course_id", course.id).order("created_at"),
+      supabase().from("hasa_reviews").select("question_id, hold").eq("course_id", course.id).not("question_id", "is", null).in("status", ["open", "teacher_replied"]),
     ]);
+    const fm = new Map<string, { hold: boolean; n: number }>();
+    for (const r of (rv.data ?? []) as { question_id: string; hold: boolean }[]) {
+      const cur = fm.get(r.question_id) ?? { hold: false, n: 0 };
+      fm.set(r.question_id, { hold: cur.hold || r.hold, n: cur.n + 1 });
+    }
+    setFlags(fm);
     const err = e1 || q.error;
     setError(err ? friendlyError(err) : null);
     setLessons(ls);
@@ -320,7 +328,14 @@ export default function QuestionBankTab({ course }: { course: Course }) {
                 {n + 1}. {q.lesson_id && lessonIndex.has(q.lesson_id) ? lessonLabel(lessons[lessonIndex.get(q.lesson_id)!]) : "No lesson"} ·{" "}
                 {q.kind === "mc" ? "Multiple choice" : "Numeric"} · {q.points} pt{q.points === 1 ? "" : "s"}
               </span>
-              <span className={`pill ${q.active ? "on" : "warn"}`}>{q.active ? "Active" : "Draft"}</span>
+              <span className="row" style={{ gap: ".3rem" }}>
+                {flags.get(q.id) && (
+                  <a className="pill warn" href={`/c/${course.id}?tab=reviews`} title="Open review notes for this question">
+                    {flags.get(q.id)!.hold ? "Held: review note" : "Review note"}
+                  </a>
+                )}
+                <span className={`pill ${q.active ? "on" : "warn"}`}>{q.active ? "Active" : "Draft"}</span>
+              </span>
             </div>
             <div className="mt" style={{ marginTop: ".4rem" }}>
               <Markdown>{q.prompt}</Markdown>

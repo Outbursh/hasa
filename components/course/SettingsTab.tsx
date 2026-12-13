@@ -124,6 +124,11 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
     if (ok) await onChange();
   }
 
+  async function setLevel(level: string) {
+    const ok = await act(() => supabase().from("hasa_courses").update({ level }).eq("id", course.id), "Level saved. Grading templates for this level are now listed first in the Grading tab.");
+    if (ok) await onChange();
+  }
+
   async function toggleJoin() {
     const ok = await act(() => supabase().from("hasa_courses").update({ join_open: !course.join_open }).eq("id", course.id));
     if (ok) await onChange();
@@ -189,6 +194,16 @@ Type the course code (${course.code}) to confirm.`,
             ? "Students who use the code wait in the Students tab until you accept them."
             : "Anyone with the code gets in right away."}
         </p>
+      </section>
+
+      <section className="card">
+        <h3>Level</h3>
+        <p className="small muted">Who this course is for. It sets which grading templates come first and how Make with AI writes lessons. Changing it doesn&apos;t change your saved grading.</p>
+        <select value={course.level ?? "college"} disabled={busy} onChange={(e) => setLevel(e.target.value)}>
+          <option value="college">College / University</option>
+          <option value="jhs">Junior High School (Grades 7–10)</option>
+          <option value="shs">Senior High School (Grades 11–12)</option>
+        </select>
       </section>
 
       <section className="card">

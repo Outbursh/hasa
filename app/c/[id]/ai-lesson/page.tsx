@@ -81,7 +81,7 @@ function AiLesson() {
     if (w.error) return setLoadError(friendlyError(w.error));
     setCourse(c.data as Course);
     setWeeks((w.data as Week[]) ?? []);
-    setOpts((o) => (o.subject ? o : { ...o, subject: (c.data as Course).title }));
+    setOpts((o) => ({ ...o, subject: o.subject || (c.data as Course).title, level: (c.data as Course).level ?? o.level }));
     setWeekId((cur) => cur || ((w.data as Week[])?.[0]?.id ?? ""));
   }, [id]);
   useEffect(() => {
@@ -154,15 +154,15 @@ function AiLesson() {
     }
   }
 
-  if (loadError) return <main className="page reading"><p className="error">{loadError}</p><Link href="/dashboard">← My courses</Link></main>;
-  if (!course) return <main className="page reading"><p className="muted">Loading…</p></main>;
+  if (loadError) return <div className="reading"><p className="error">{loadError}</p><Link href="/dashboard">← My courses</Link></div>;
+  if (!course) return <div className="reading"><p className="muted">Loading…</p></div>;
 
   const errors = result?.issues.filter((i) => i.level === "error") ?? [];
   const warnings = result?.issues.filter((i) => i.level === "warning") ?? [];
   const totalQ = result?.lessons.reduce((n, l) => n + l.questions.length, 0) ?? 0;
 
   return (
-    <main className="page reading ai-lesson">
+    <div className="reading ai-lesson">
       <p><Link href={`/c/${id}`}>← {course.code}</Link></p>
       <h1>Make a lesson with AI</h1>
       <p className="muted">
@@ -331,7 +331,7 @@ function AiLesson() {
           )}
         </section>
       )}
-    </main>
+    </div>
   );
 }
 

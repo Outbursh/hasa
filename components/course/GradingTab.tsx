@@ -4,6 +4,7 @@ import { useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { DEFAULT_GRADING, ensureIds, gradingProblems, round } from "@/lib/grading";
 import { confirmDialog } from "@/lib/dialog";
+import { GRADING_PRESETS, LEVEL_LABEL, type PresetLevel } from "@/lib/gradingPresets";
 import GradingView from "@/components/GradingView";
 import type { Course, Grading } from "@/lib/types";
 
@@ -56,6 +57,42 @@ export default function GradingTab({ course, onChange }: { course: Course; onCha
         Set how this course is graded. Any lesson with a <strong>Grading table</strong> block shows this scheme to students.
       </p>
       {msg && <div className={`notice ${msg.ok ? "ok" : "bad"}`}>{msg.text}</div>}
+
+      <section className="card">
+        <h3>Start from a template</h3>
+        <p className="small muted" style={{ marginTop: 0 }}>
+          Fills in the terms and parts below; you can still change anything before saving. Templates for this course&apos;s level
+          ({LEVEL_LABEL[(course.level as PresetLevel) || "college"]}) are listed first.
+        </p>
+        <div className="row">
+          <select
+            value=""
+            onChange={async (e) => {
+              const p = GRADING_PRESETS.find((x) => x.id === e.target.value);
+              e.target.value = "";
+              if (!p) return;
+              const ok = await confirmDialog(
+                `Replace the scheme below with "${p.label}" (${p.subjects})? Quizzes and manual marks linked to the current parts will need to be linked again to the new parts. Nothing is saved until you press Save.`,
+                { confirmLabel: "Use template" },
+              );
+              if (ok) {
+                setG(p.make());
+                setMsg(null);
+              }
+            }}
+          >
+            <option value="">Choose a template…</option>
+            {[...GRADING_PRESETS]
+              .sort((a, b) => Number(b.level === (course.level || "college")) - Number(a.level === (course.level || "college")))
+              .map((p) => (
+                <option key={p.id} value={p.id}>{p.label} — {p.subjects}</option>
+              ))}
+          </select>
+        </div>
+        {(course.level === "jhs" || course.level === "shs") && (
+          <p className="small muted">DepEd templates follow DepEd Order No. 015, s. 2026 (three terms; examinations split into two summative tests and a term examination). Check them against your school&apos;s guidance.</p>
+        )}
+      </section>
 
       <section className="card">
         <h3>Final grade</h3>
