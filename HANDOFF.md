@@ -176,6 +176,16 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   Import is client-side and not atomic: on an error midway it lists what was added (no automatic deletes).
 - DB acceptance check (rolled back, as Earl's account, ME 322L): lesson with image placeholder + 2 inactive questions: 3/0.
 
+## 0010 levels + daily review — prepared 2026-12-13, NOT applied (waiting for Earl's go)
+- `supabase/migrations/0010_hasa_levels_reviews.sql`, dry run `supabase/tests/0010_levels_reviews_dryrun.sql`: 29/0 on live, rolled back.
+- hasa_courses.level (college default; existing courses stay college) | jhs | shs. hasa_reviews (+ messages, runs). Hold: open flag with
+  hold=true removes the question from hasa_quiz_start draws until hasa_review_decide resolves/dismisses (teacher reply alone doesn't lift it).
+- Role `hasa_reviewer` (NOLOGIN, granted to postgres): the daily review task must `set local role hasa_reviewer` first; it can then only read
+  Hasa content (not enrollments/profiles) and call the review functions. Reviewer check reads current_setting('role') because
+  current_user is the owner inside SECURITY DEFINER functions.
+- Check whether 0010 has been applied. After applying: review UI (admin page, teacher flags + replies), course level picker, DepEd preset,
+  the scheduled review task.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
