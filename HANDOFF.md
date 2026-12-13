@@ -159,8 +159,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - (2) `hasa_audit_log` (insert-only via SECURITY DEFINER triggers; admin reads all, a course's teachers read that course; nobody
   edits/deletes through the API). Logs role changes, teacher-request decisions, enrollment requests/decisions/section moves/removals,
   course settings (grading, joining, code, archive), co-teachers, quizzes (create/settings/delete), make-up grants, answer-key edits,
-  and attempts closed by someone other than the student. **Not yet logged: `hasa_grades` manual marks and `hasa_quizzes.component_id`
-  (gradebook 0007 came after) — check whether 0009 adds them.** No UI yet.
+  and attempts closed by someone other than the student. Gradebook added by 0009 (applied 2026-12-13 as `hasa_0009_audit_gradebook`, dry run 7/0): manual marks entered/changed/removed
+  (student, "Term · Part", from → to, note) and `hasa_quizzes.component_id`. No UI yet.
 - (3) hasa_touch search_path fixed; anon has no Hasa table grants or helper EXECUTE (except `hasa_vault_capture_info`); trigger
   functions not callable via the API; TRUNCATE/REFERENCES/TRIGGER revoked from authenticated on Hasa tables.
 - (4) Bug fix: non-admin teachers couldn't create a course (insert...returning failed RLS); `hasa_courses_select` now also allows owner_id = auth.uid().
