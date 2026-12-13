@@ -71,11 +71,13 @@ function AiLesson() {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [c, w] = await Promise.all([
+    const [c, w, t] = await Promise.all([
       sb.from("hasa_courses").select("*").eq("id", id).maybeSingle(),
       sb.from("hasa_weeks").select("*").eq("course_id", id).order("number"),
+      sb.rpc("hasa_is_teacher_of", { p_course: id }),
     ]);
     if (c.error || !c.data) return setLoadError(c.error ? friendlyError(c.error) : "Course not found, or you can't edit it.");
+    if (t.error || t.data !== true) return setLoadError("Only this course's teachers can add lessons to it.");
     if (w.error) return setLoadError(friendlyError(w.error));
     setCourse(c.data as Course);
     setWeeks((w.data as Week[]) ?? []);
