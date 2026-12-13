@@ -15,8 +15,9 @@ import QuizzesTab from "@/components/course/QuizzesTab";
 import GradingTab from "@/components/course/GradingTab";
 import GradebookTab from "@/components/course/GradebookTab";
 import ReviewsTab from "@/components/course/ReviewsTab";
+import HistoryList from "@/components/HistoryList";
 
-type Tab = "content" | "bank" | "quizzes" | "roster" | "grading" | "gradebook" | "reviews" | "settings" | "student";
+type Tab = "content" | "bank" | "quizzes" | "roster" | "grading" | "gradebook" | "reviews" | "history" | "settings" | "student";
 const TABS: { id: Tab; label: string }[] = [
   { id: "content", label: "Weeks & lessons" },
   { id: "bank", label: "Question bank" },
@@ -25,6 +26,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "grading", label: "Grading" },
   { id: "gradebook", label: "Gradebook" },
   { id: "reviews", label: "Reviews" },
+  { id: "history", label: "History" },
   { id: "settings", label: "Sections & joining" },
   { id: "student", label: "Student view" },
 ];
@@ -116,6 +118,7 @@ function CoursePage() {
           {tab === "grading" && <GradingTab course={course} onChange={load} />}
           {tab === "gradebook" && <GradebookTab course={course} />}
           {tab === "reviews" && <ReviewsTab course={course} onChange={load} />}
+          {tab === "history" && <HistoryList courseId={course.id} />}
           {tab === "settings" && <SettingsTab course={course} onChange={load} isOwner={course.owner_id === profile?.id || profile?.platform_role === "admin"} />}
           {tab === "student" && (
             <>

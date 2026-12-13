@@ -225,6 +225,8 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [flags, setFlags] = useState<Map<string, { hold: boolean; n: number }>>(new Map());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [{ lessons: ls, error: e1 }, q, rv] = await Promise.all([
@@ -249,6 +251,11 @@ export default function QuestionBankTab({ course }: { course: Course }) {
     load();
   }, [load]);
 
+  // Batch actions apply only to what's on screen: clear the selection when the filter changes.
+  useEffect(() => {
+    setSelected(new Set());
+  }, [filter, show]);
+
   const lessonIndex = useMemo(() => new Map(lessons.map((l, i) => [l.id, i])), [lessons]);
   const visible = questions
     .filter((q) => filter === "all" || (filter === "none" ? !q.lesson_id : q.lesson_id === filter))
@@ -259,6 +266,34 @@ export default function QuestionBankTab({ course }: { course: Course }) {
     const { error: err } = await supabase().from("hasa_questions").update({ active: !q.active }).eq("id", q.id);
     if (err) return setError(friendlyError(err));
     setQuestions((qs) => qs.map((x) => (x.id === q.id ? { ...x, active: !q.active } : x)));
+  }
+
+  function pick(id: string, on: boolean) {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  async function setActiveMany(active: boolean) {
+    const ids = [...selected];
+    if (!ids.length || batchBusy) return;
+    if (active) {
+      const held = ids.filter((id) => flags.get(id)?.hold).length;
+      const msg = `Activate ${ids.length} question${ids.length === 1 ? "" : "s"}? Students will get ${ids.length === 1 ? "it" : "them"} in quizzes that cover ${ids.length === 1 ? "its lesson" : "their lessons"}.` +
+        (held ? ` ${held} of them ${held === 1 ? "is" : "are"} held by a review note and stay${held === 1 ? "s" : ""} out of quizzes until the note is resolved.` : "") +
+        " Check the answer keys first.";
+      if (!(await confirmDialog(msg, { confirmLabel: "Activate" }))) return;
+    }
+    setBatchBusy(true);
+    const { error: err } = await supabase().from("hasa_questions").update({ active }).in("id", ids).eq("course_id", course.id);
+    setBatchBusy(false);
+    if (err) return setError(friendlyError(err));
+    setError(null);
+    setQuestions((qs) => qs.map((x) => (selected.has(x.id) ? { ...x, active } : x)));
+    setSelected(new Set());
   }
 
   async function remove(q: Question) {
@@ -298,6 +333,26 @@ export default function QuestionBankTab({ course }: { course: Course }) {
         </button>
       </div>
       {!lessons.length && <p className="muted">Add a lesson first; questions belong to lessons.</p>}
+      {visible.length > 0 && (
+        <div className="row batch-bar">
+          <label className="checkbox" style={{ margin: 0 }}>
+            <input
+              type="checkbox"
+              checked={visible.length > 0 && visible.every((q) => selected.has(q.id))}
+              onChange={(e) => setSelected(e.target.checked ? new Set(visible.map((q) => q.id)) : new Set())}
+            />{" "}
+            Select all shown ({visible.length})
+          </label>
+          {selected.size > 0 && (
+            <>
+              <span className="small muted">{selected.size} selected</span>
+              <button className="btn btn-small" disabled={batchBusy} onClick={() => setActiveMany(true)}>Activate selected</button>
+              <button className="btn btn-ghost btn-small" disabled={batchBusy} onClick={() => setActiveMany(false)}>Make selected drafts</button>
+              <button className="btn btn-ghost btn-small" onClick={() => setSelected(new Set())}>Clear</button>
+            </>
+          )}
+        </div>
+      )}
       {editing && !editing.id && (
         <Editor
           draft={editing}
@@ -325,6 +380,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
           <div key={q.id} className="card" style={{ marginTop: ".7rem", opacity: q.active ? 1 : 0.75 }}>
             <div className="spread">
               <span className="small muted">
+                <input type="checkbox" aria-label="Select question" checked={selected.has(q.id)} onChange={(e) => pick(q.id, e.target.checked)} style={{ marginRight: ".4rem", verticalAlign: "middle" }} />
                 {n + 1}. {q.lesson_id && lessonIndex.has(q.lesson_id) ? lessonLabel(lessons[lessonIndex.get(q.lesson_id)!]) : "No lesson"} ·{" "}
                 {q.kind === "mc" ? "Multiple choice" : "Numeric"} · {q.points} pt{q.points === 1 ? "" : "s"}
               </span>

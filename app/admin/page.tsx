@@ -82,7 +82,10 @@ function Admin() {
     <div>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1>Admin</h1>
-        <Link className="btn btn-ghost btn-small" href="/admin/reviews">Lesson reviews</Link>
+        <div className="row">
+          <Link className="btn btn-ghost btn-small" href="/admin/reviews">Lesson reviews</Link>
+          <Link className="btn btn-ghost btn-small" href="/admin/history">Change log</Link>
+        </div>
       </div>
       {error && <div className="notice bad">{error}</div>}
       <div className="tabs">

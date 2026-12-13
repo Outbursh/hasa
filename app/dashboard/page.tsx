@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RequireAuth, useAuth } from "@/lib/auth";
+import { GRADING_PRESETS } from "@/lib/gradingPresets";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course } from "@/lib/types";
 import WelcomeChecklist from "@/components/WelcomeChecklist";
@@ -64,7 +65,7 @@ function Dashboard() {
   const [code, setCode] = useState("");
 
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ code: "", title: "", term: "", school: me.school ?? "", description: "" });
+  const [form, setForm] = useState({ code: "", title: "", term: "", school: me.school ?? "", description: "", level: "college" as "college" | "jhs" | "shs" });
   const [busy, setBusy] = useState(false);
 
   const [reqForm, setReqForm] = useState({ school: me.school ?? "", subjects: "", note: "" });
@@ -122,6 +123,9 @@ function Dashboard() {
         term: form.term.trim() || null,
         school: form.school.trim() || null,
         description: form.description.trim() || null,
+        level: form.level,
+        // High school courses start on the DepEd core template (three terms); college keeps the database default.
+        ...(form.level !== "college" ? { grading: GRADING_PRESETS.find((p) => p.id === (form.level === "jhs" ? "jhs-core" : "shs-core"))!.make() } : {}),
       })
       .select("id")
       .single();
@@ -216,6 +220,15 @@ function Dashboard() {
                       <label>School</label>
                       <input type="text" placeholder="TUP Visayas" value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} />
                     </div>
+                  </div>
+                  <div className="field">
+                    <label>Level</label>
+                    <select value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value as typeof form.level })}>
+                      <option value="college">College / University</option>
+                      <option value="jhs">Junior High School (Grades 7–10)</option>
+                      <option value="shs">Senior High School (Grades 11–12)</option>
+                    </select>
+                    {form.level !== "college" && <p className="hint">Starts with DepEd&apos;s three-term grading (DepEd Order 15, s. 2026). You can change it in the Grading tab.</p>}
                   </div>
                   <div className="field">
                     <label>Short description (optional)</label>

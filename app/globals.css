@@ -270,3 +270,8 @@ details.preview summary { cursor: pointer; font-weight: 700; }
 .reply textarea { width: 100%; min-height: 4.5rem; margin: .4rem 0; font-family: inherit; }
 .stats-row { margin: .4rem 0 .2rem; }
 a.pill { text-decoration: none; }
+
+.batch-bar { background: #faf6ee; border: 1px solid var(--line); border-radius: 8px; padding: .45rem .7rem; margin-bottom: .6rem; }
+
+table.history td { vertical-align: top; padding: .45rem .5rem; border-bottom: 1px solid #eee5d4; }
+.nowrap { white-space: nowrap; }
