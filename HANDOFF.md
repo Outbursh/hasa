@@ -167,6 +167,15 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   functions not callable via the API; TRUNCATE/REFERENCES/TRIGGER revoked from authenticated on Hasa tables.
 - (4) Bug fix: non-admin teachers couldn't create a course (insert...returning failed RLS); `hasa_courses_select` now also allows owner_id = auth.uid().
 
+## Make a lesson with AI (bring-your-own-AI) — 2026-12-13
+- Direction and decisions: `PLAN-ai-lessons.md` (high school market added, college kept; daily review with holds + feedback; test period).
+- Format spec `docs/hasa-lesson-format.md`; parser + prompt builder `lib/lessonFormat.ts`; tests `node scripts/test-lesson-format.ts`
+  (46/0; scripts/*.ts excluded from tsconfig because they import with .ts extensions for plain Node).
+- Page `/c/[id]/ai-lesson?week=…` ("Make with AI" button on each week): prompt → teacher's own AI → paste/.txt → check →
+  preview (answer keys shown) → import into the week: lessons unpublished, questions `active=false`. Paste kept in sessionStorage.
+  Import is client-side and not atomic: on an error midway it lists what was added (no automatic deletes).
+- DB acceptance check (rolled back, as Earl's account, ME 322L): lesson with image placeholder + 2 inactive questions: 3/0.
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.

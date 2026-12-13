@@ -241,6 +241,9 @@ export default function ContentTab({ course }: { course: Course }) {
               <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => addLesson(w)}>
                 + Add lesson
               </button>
+              <Link className="btn btn-ghost btn-small" href={`/c/${course.id}/ai-lesson?week=${w.id}`}>
+                Make with AI
+              </Link>
             </div>
           </section>
         );
