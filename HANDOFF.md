@@ -188,6 +188,21 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   timed out on the confirmation prompt and applied nothing (verified). Next: review UI (admin page, teacher flags + replies), course level picker, DepEd preset,
   the scheduled review task.
 
+## Review screens, levels, DepEd templates, daily review task — 2026-12-13
+- Admin queue `/admin/reviews` (link on /admin): open flags, teacher replies first, resolve (lifts hold) / dismiss / reopen with a
+  note, recent runs. Course tab **Reviews** (teachers) with reply (comment / I fixed it / I disagree) + count badge; "Review note" /
+  "Held" pills in the Question bank; "N review notes" link in the lesson editor. Shared card `components/ReviewCard.tsx`, data `lib/reviews.ts`.
+- Course **Level** picker in Sections & joining (college default). Make with AI defaults to the course level.
+- Grading templates `lib/gradingPresets.ts` (Grading tab → Start from a template): college module style + DepEd DO 015 s.2026 groups
+  (JHS 20/50/30, 20/60/20; SHS core, arts/sports, TechPro, field, research, work immersion). Examinations split ST1 30% / ST2 30% /
+  term exam 40% as separate parts. Weights from several agreeing summaries; the official PDF (deped.gov.ph/wp-content/uploads/DO_s2026_015r.pdf)
+  didn't load from the cloud machine — **check whether the weights have been verified against the order itself.** Transmutation not applied.
+- Scheduled task **Hasa daily lesson review** (`trig_015oxfH4pc86VMBsxDXmbxdQ`), daily 1:35 AM Manila, push notification, runs without
+  approval (auto). Prompt = `docs/daily-review.md` (keep in step). It was created with ALL connectors attached (incl. Supabase_NOLIMS,
+  Vercel, Drive); the tool can't narrow them — Earl to remove unneeded ones in the task's settings. The prompt restricts it to the
+  Supabase connector + `set local role hasa_reviewer` (verified via the connector: role reads Hasa content, profiles denied).
+- First run will review all 28 existing ME 322L items (6 lessons, 22 draft questions).
+
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
 `callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
