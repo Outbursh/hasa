@@ -337,3 +337,6 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   fold and the right half was empty. Hero is now two columns: text (smaller headline) + a static week preview (lesson list, Quiz row,
   a Show answer box) on the banig panel; feature texts updated (Google sign-in, Show answer, fair quizzes). Measured: cards end at
   666 px (fit at 1536×700, Earl's window with Windows scaling; 16 px over at 1366×650). Phone: one column.
+- Page transitions (Earl: "the whole page does not change but its like were moving only from one part of the page"): `app/template.tsx`
+  wraps each page in `.page-enter` (fade + 10 px rise, 0.28 s); the header lives in layout.tsx and stays put. Off under
+  prefers-reduced-motion. Checked: landing → Sign in makes 0 full page loads and keeps the same header element.
