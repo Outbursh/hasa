@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { loadOrderedLessons, lessonLabel } from "@/lib/lessons";
 import { confirmDialog } from "@/lib/dialog";
@@ -256,6 +257,9 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchBusy, setBatchBusy] = useState(false);
   const [practiceReady, setPracticeReady] = useState(false);
+  // ?q=<question id> (from a review note): show that question's lesson, scroll to it and highlight it
+  const target = useSearchParams().get("q");
+  const [focused, setFocused] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [{ lessons: ls, error: e1 }, q, rv, pr] = await Promise.all([
@@ -282,6 +286,18 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (loading || !target || focused === target) return;
+    const q = questions.find((x) => x.id === target);
+    if (!q) return;
+    setFocused(target);
+    setFilter(q.lesson_id ?? "none");
+    setShow("all");
+    setEditing(null);
+    // after the filtered list renders
+    setTimeout(() => document.querySelector(`[data-q="${target}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }, [loading, target, focused, questions]);
 
   // Batch actions apply only to what's on screen: clear the selection when the filter changes.
   useEffect(() => {
@@ -411,7 +427,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
             }}
           />
         ) : (
-          <div key={q.id} className="card" style={{ marginTop: ".7rem", opacity: q.active ? 1 : 0.75 }}>
+          <div key={q.id} data-q={q.id} className={`card${focused === q.id ? " focus-ring" : ""}`} style={{ marginTop: ".7rem", opacity: q.active ? 1 : 0.75 }}>
             <div className="spread">
               <span className="small muted">
                 <input type="checkbox" aria-label="Select question" checked={selected.has(q.id)} onChange={(e) => pick(q.id, e.target.checked)} style={{ marginRight: ".4rem", verticalAlign: "middle" }} />

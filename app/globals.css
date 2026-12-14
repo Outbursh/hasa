@@ -68,6 +68,7 @@ a.card:hover { transform: translateY(-2px); border-color: var(--accent); }
 .pill { display: inline-block; font-size: .78rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; background: #ece3d1; color: var(--muted); }
 .pill.on { background: var(--teal-soft); color: var(--teal); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
+.card.focus-ring { border-color: var(--accent); box-shadow: 0 0 0 3px #f6dfcf; }
 .pill.quiz { background: #f6dfcf; color: var(--accent-ink); }
 .lesson-row.quiz-row { background: #fbf3e9; }
 
