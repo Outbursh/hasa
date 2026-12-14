@@ -297,7 +297,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 
 ## Review authors + UPPERCASE names (2026-12-14)
 - Earl: "I want to know who gave the feedback". Review cards (`components/ReviewCard.tsx`, names loaded in `lib/reviews.ts`) now
-  show "Flagged by …" and each reply's author by name ("Hasa daily review" for the task, "You (NAME)" for yourself). Names come
+  show "Flagged by …, <date>" and each reply's author by name ("Claude (Hasa daily review)" for the task, per Earl, "You (NAME)" for yourself). Names come
   from hasa_profiles under RLS: the admin sees everyone; a teacher who can't read the reviewer's profile still sees "Reviewer".
   At the time, the only flag (ME 322L Simpson tolerance) was raised by the daily review task, with no replies.
 - Earl: "set the first name and last name of users in all uppercase format". Migration `0014_hasa_names_upper.sql` (additive):
