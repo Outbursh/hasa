@@ -294,3 +294,14 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   *.vercel.app address other than hasa-two, the Google button is replaced by a note (use email/password), and reset/sign-up email
   links point to hasa-two. Dashboard fix for Earl: add `https://hasa-git-*-outburshs-projects.vercel.app/**` to Redirect URLs, then
   set NEXT_PUBLIC_GOOGLE_ON_PREVIEWS=1 for Vercel Preview to bring the Google button back on previews. Leave Site URL = Chainage.
+
+## Review authors + UPPERCASE names (2026-12-14)
+- Earl: "I want to know who gave the feedback". Review cards (`components/ReviewCard.tsx`, names loaded in `lib/reviews.ts`) now
+  show "Flagged by …" and each reply's author by name ("Hasa daily review" for the task, "You (NAME)" for yourself). Names come
+  from hasa_profiles under RLS: the admin sees everyone; a teacher who can't read the reviewer's profile still sees "Reviewer".
+  At the time, the only flag (ME 322L Simpson tolerance) was raised by the daily review task, with no replies.
+- Earl: "set the first name and last name of users in all uppercase format". Migration `0014_hasa_names_upper.sql` (additive):
+  trigger `hasa_profiles_names_upper` trims + uppercases first_name, last_name and full_name on insert and on update of those
+  columns (sign-up, Account page, Google profiles via hasa_ensure_profile, admin edits). Chainage's public.profiles untouched.
+  Name inputs on /signup and /account show capitals as typed. Dry run 5/0 locally. Existing rows: `supabase/seed/names_upper_backfill.sql`
+  run 2026-12-14 ~11:35 PHT at Earl's request ("diy"); it went through without an approval card. 15 of 17 profiles converted; 0 left.

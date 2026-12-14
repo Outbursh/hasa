@@ -2,6 +2,7 @@
 // Reading is RLS-limited (admin: everything; teachers: their courses). Writing only through the review RPCs.
 
 import { supabase } from "./supabase";
+import { displayName, type Profile } from "./types";
 
 export type ReviewStatus = "open" | "teacher_replied" | "resolved" | "dismissed";
 
@@ -34,6 +35,8 @@ export interface Review {
   courseCode?: string;
   itemLabel?: string;
   itemLessonId?: string | null; // lesson the item lives in (the lesson itself, or the question's lesson)
+  /** names of the people in this review (flag creator, thread authors) that the viewer may see (RLS: admin sees everyone) */
+  names?: Record<string, string>;
 }
 
 export interface ReviewRun {
@@ -77,15 +80,22 @@ export async function loadReviews(opts: { courseId?: string; statuses?: ReviewSt
   const lessonIds = [...new Set(reviews.map((r) => r.lesson_id).filter(Boolean))] as string[];
   const questionIds = [...new Set(reviews.map((r) => r.question_id).filter(Boolean))] as string[];
   const courseIds = [...new Set(reviews.map((r) => r.course_id))];
-  const [ls, qs, cs] = await Promise.all([
+  const people = [...new Set(reviews.flatMap((r) => [r.created_by, ...(r.messages ?? []).map((m) => m.author)]).filter(Boolean))] as string[];
+  const [ls, qs, cs, ps] = await Promise.all([
     lessonIds.length ? sb.from("hasa_lessons").select("id, title").in("id", lessonIds) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
     questionIds.length ? sb.from("hasa_questions").select("id, prompt, lesson_id").in("id", questionIds) : Promise.resolve({ data: [] as { id: string; prompt: string; lesson_id: string | null }[] }),
     courseIds.length ? sb.from("hasa_courses").select("id, code").in("id", courseIds) : Promise.resolve({ data: [] as { id: string; code: string }[] }),
+    people.length
+      ? sb.from("hasa_profiles").select("id, first_name, last_name, full_name, email").in("id", people)
+      : Promise.resolve({ data: [] as Pick<Profile, "id" | "first_name" | "last_name" | "full_name" | "email">[] }),
   ]);
+  const names: Record<string, string> = {};
+  for (const p of (ps.data ?? []) as Pick<Profile, "id" | "first_name" | "last_name" | "full_name" | "email">[]) names[p.id] = displayName(p);
   const lt = new Map((ls.data ?? []).map((x) => [x.id, x.title]));
   const qt = new Map((qs.data ?? []).map((x) => [x.id, x]));
   const ct = new Map((cs.data ?? []).map((x) => [x.id, x.code]));
   for (const r of reviews) {
+    r.names = names;
     r.courseCode = ct.get(r.course_id);
     if (r.lesson_id) {
       r.itemLabel = `Lesson: ${lt.get(r.lesson_id) ?? "(deleted lesson)"}`;

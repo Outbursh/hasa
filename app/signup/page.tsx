@@ -131,11 +131,11 @@ function SignupForm() {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
             <label htmlFor="first">First name</label>
-            <input id="first" type="text" autoComplete="given-name" required value={first} onChange={(e) => setFirst(e.target.value)} />
+            <input id="first" type="text" autoComplete="given-name" required value={first} onChange={(e) => setFirst(e.target.value.toUpperCase())} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
             <label htmlFor="last">Last name</label>
-            <input id="last" type="text" autoComplete="family-name" required value={last} onChange={(e) => setLast(e.target.value)} />
+            <input id="last" type="text" autoComplete="family-name" required value={last} onChange={(e) => setLast(e.target.value.toUpperCase())} />
           </div>
         </div>
         <div className="field">
