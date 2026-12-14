@@ -11,7 +11,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
       <aside className="auth-panel" aria-label="About Hasa">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/hasa-horizontal-white.svg" alt="Hasa" className="auth-logo" width={168} height={53} />
-        <p className="auth-kicker">&ldquo;Hasa<p className="auth-kicker">Hasa · to sharpen</p>rdquo; means to sharpen</p>
+        <p className="auth-kicker">&ldquo;Hasa&rdquo; means to sharpen</p>
         <h2 className="auth-title">Sharpen a little every week.</h2>
         <p className="auth-lead">Your teacher posts the week&apos;s lessons here. Read them on your phone, practise, and take the quiz when you&apos;re ready.</p>
         <ul className="auth-points">
