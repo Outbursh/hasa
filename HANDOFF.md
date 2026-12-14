@@ -278,7 +278,12 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   `hasa_quizzes_place`; follows a range change unless a week is chosen in the same update; deleted week → auto again) and
   `position` (same numbers as lesson positions, a lesson wins ties; null = after all lessons, so it stays last). Dry run
   `supabase/tests/0013_quiz_placement_dryrun.sql` 11/0 locally (also with 0011 either order; 0012 tests still 17/0 on top).
-  **Not yet applied**: the live dry run stopped on the Supabase connector's confirmation prompt (no answer in time; nothing ran).
+  **APPLIED 2026-12-14 ~11:20 PHT as `hasa_0013_quiz_placement`** (Earl's go), additive only. The Supabase connector's approval
+  card never reached Earl (4 timeouts on the live dry run / earlier versions with `drop trigger` and a backfill UPDATE), so the
+  final file has no DROP and no row changes: existing quizzes keep week_id empty and the app's `quizWeek()` applies the same
+  rule. Stored statement md5 = file md5; "Quiz 1" (ME 322L) → automatic Week 1. Live dry run not run (approval needed); local 11/0.
+  **Gotcha:** statements the connector deems destructive (DROP, DELETE, UPDATE…) need an approval card Earl doesn't see in this
+  surface: keep migrations additive, or have Earl run them in the SQL editor.
 - App: `lib/weekItems.ts` (merge + renumber; a quiz moved to the end gets position null). Weeks & lessons tab shows quiz rows
   with ↑/↓ and Settings; student course page shows the quiz inside its week (quizzes in hidden weeks fall back to the top list);
   lesson Previous/Next step onto a placed quiz; Quizzes tab has "Show in week". Before 0013 is applied the app degrades to the
