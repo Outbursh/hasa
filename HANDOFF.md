@@ -333,3 +333,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   every week.", three points: join with a code, lessons week by week with Show answer, fair quizzes; link to the guide). Phone: card
   first, panel below. Styles `.auth-*` in globals.css.
 - 0015 (Google-only) was applied 2026-12-14 ~14:30 PHT after PR #5 went live (stored md5 = file md5; 0 unconfirmed accounts).
+- Landing page (Earl: "are the landing pages correctly sized? it looks cut"): the big headline pushed the feature cards below the
+  fold and the right half was empty. Hero is now two columns: text (smaller headline) + a static week preview (lesson list, Quiz row,
+  a Show answer box) on the banig panel; feature texts updated (Google sign-in, Show answer, fair quizzes). Measured: cards end at
+  666 px (fit at 1536×700, Earl's window with Windows scaling; 16 px over at 1366×650). Phone: one column.
