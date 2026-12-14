@@ -7,6 +7,7 @@ import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 import GoogleSignIn from "@/components/GoogleSignIn";
+import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
 
 function LoginForm() {
   const router = useRouter();
@@ -17,6 +18,8 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && session) router.replace(next);
@@ -27,10 +30,25 @@ function LoginForm() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setResent(null);
     const { error: err } = await supabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
+    // email sign-ups must open the link Hasa emailed them before the first sign-in (migration 0015)
+    setUnconfirmed(!!err && /not confirmed/i.test(err.message));
     if (err) setError(friendlyError(err));
     else router.replace(next);
+  }
+
+  async function resend() {
+    if (busy) return;
+    setBusy(true);
+    const { error: err } = await supabase().auth.resend({
+      type: "signup",
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${isUnlistedPreview() ? LIVE_ORIGIN : window.location.origin}/login` },
+    });
+    setBusy(false);
+    setResent(err ? friendlyError(err) : `A new confirmation link is on its way to ${email.trim().toLowerCase()}. Check your spam folder too.`);
   }
 
   return (
@@ -47,6 +65,14 @@ function LoginForm() {
           <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <div className="notice bad">{error}</div>}
+        {unconfirmed && (
+          <div className="row" style={{ marginBottom: ".8rem" }}>
+            <button type="button" className="btn btn-ghost btn-small" disabled={busy || !email.trim()} onClick={resend}>
+              Send the confirmation link again
+            </button>
+          </div>
+        )}
+        {resent && <div className="notice info small">{resent}</div>}
         <button className="btn btn-accent btn-full" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>

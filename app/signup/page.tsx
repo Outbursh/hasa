@@ -76,7 +76,8 @@ function SignupForm() {
       password,
       options: {
         // app: "hasa" keeps this account out of Chainage's own student list.
-        data: { app: "hasa", first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}` },
+        // vault_capture: a test account made from the vault's capture link skips email confirmation (checked and removed in the database)
+        data: { app: "hasa", first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`, ...(willCapture && cap ? { vault_capture: cap.token } : {}) },
         emailRedirectTo: `${isUnlistedPreview() ? LIVE_ORIGIN : window.location.origin}/login`,
       },
     });
@@ -118,7 +119,7 @@ function SignupForm() {
       return;
     }
     if (data.session) router.replace(next);
-    else setInfo("Account created. Check your email to confirm it, then sign in.");
+    else setInfo(`Account created. We sent a confirmation link to ${cleanEmail}: open it, then sign in. Check your spam folder if it doesn't arrive in a few minutes.`);
   }
 
   return (

@@ -32,6 +32,7 @@ export function friendlyError(err: unknown): string {
     not_authenticated: "Please sign in first.",
     school_required: "Please enter your school.",
     "Invalid login credentials": "Wrong email or password.",
+    "Email not confirmed": "Confirm your email first: open the link Hasa sent when you signed up, then sign in here.",
     "Failed to fetch": "Can't reach the server. Check your internet connection and try again.",
     quiz_not_available: "This quiz isn't available to you.",
     quiz_not_open_yet: "This quiz hasn't opened yet.",

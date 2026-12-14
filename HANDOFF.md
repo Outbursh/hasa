@@ -308,3 +308,16 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Review links (Earl: "when a question or lesson has a review it should have a link to that specific question or lesson"): cards
   say "Question in Week N · <lesson>: …" and link "Open this question" → `/c/<course>?tab=bank&q=<id>` (Question bank filters to
   that question's lesson, scrolls to it, outlines it) and "Open this lesson"/"Open its lesson" → the lesson editor.
+
+## Email verification for Hasa sign-ups (branch `stage-c-apply`, 2026-12-14)
+- Earl: "let's have a verification step" (after the impostor-email + Google-linking risk was explained); mail via **Brevo** (free).
+- Migration `0015_hasa_email_verification.sql` (additive): Chainage's `auto_confirm_email()` (BEFORE INSERT on auth.users) no longer
+  confirms Hasa email sign-ups (`app = 'hasa'`, provider email): Supabase's own "Confirm email" sends the link. Exception: a sign-up that
+  carries the vault's live capture code (`vault_capture` metadata, sha256-checked against hasa_vault_config) is still confirmed, and the
+  code is stripped from stored metadata. Chainage and Google sign-ups unchanged. Dry run 5/0 (old function fails 3 of them).
+- App: sign-up sends `vault_capture` only for vault captures and says "We sent a confirmation link to …"; login explains "Email not
+  confirmed" and offers "Send the confirmation link again" (`auth.resend`, to hasa-two on previews).
+- **Order:** Brevo SMTP in Supabase (Auth → SMTP; Supabase's default mailer only reaches project team members) and "Confirm email" ON
+  must be in place BEFORE applying 0015, or new Hasa email sign-ups can't get in. Also raise Auth's email rate limit for class sign-ups.
+- Also on this branch: 0011 dry run fixed (37/0 on top of 0012–0014) and the Test Yourself "Show answer" rule in docs/daily-review.md
+  (the scheduled task's own prompt still needs the same edit: blocked without Earl's explicit OK).
