@@ -210,7 +210,7 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 `callout` (note | tip | warning, Markdown) | `reveal` (label + Markdown, folded until the student taps it: Test Yourself answers) |
 `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
 
-## Lesson practice + hidden answers (branch `lesson-practice-reveal`, 2026-12-14)
+## Lesson practice + hidden answers (PR #1, merged 2026-12-14)
 - Earl: quizzes should be reachable at the bottom of each lesson, and Test Yourself answers hidden until the student wants them.
   He chose: both a practice check and a link to graded quizzes; a new reveal block; delivered as a PR.
 - `reveal` block (editor "+ Hidden answer"; AI format `> ANSWER 1: …` / `> SOLUTION:` / `> SAGOT:`; the AI prompt asks for it).
@@ -228,7 +228,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   Active (students could learn a graded item). Decision for Earl: keep practice and graded questions separate, or allow overlap.
 - ME 322L Week 1 answers: `scripts/me322l_week1_content.py` now writes reveal blocks; for the live lesson run
   `supabase/seed/me322l_week1_hidden_answers.sql` (callouts w1b101–w1b107 → "Show answer to 1…7", text unchanged) AFTER this
-  branch is deployed (older code renders nothing for a reveal block). Needs Earl's go.
+  branch is deployed (older code renders nothing for a reveal block). **Done 2026-12-14 ~10:10 PHT** (Earl's go): PR #1 squash-merged
+  (c44ae95, production deploy green), then the SQL run: 22 blocks, 7 reveal, 0 callouts left; lesson text md5 unchanged.
 
 ## Decisions
 - Same Supabase project as Chainage (Free plan allows 2 active projects; students keep their accounts).
