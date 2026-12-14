@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
-import type { Course, Lesson, Week } from "@/lib/types";
+import type { Course, Lesson, Quiz, Week } from "@/lib/types";
 import { confirmDialog } from "@/lib/dialog";
+import { renumber, weekItems, type WeekItem } from "@/lib/weekItems";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published" | "updated_at">;
+type QuizLite = Pick<Quiz, "id" | "week_id" | "title" | "position" | "published" | "created_at">;
 
 function WeekEditor({ week, onSaved, onCancel }: { week: Week; onSaved: () => void; onCancel: () => void }) {
   const [title, setTitle] = useState(week.title);
@@ -63,6 +65,7 @@ export default function ContentTab({ course }: { course: Course }) {
   const router = useRouter();
   const [weeks, setWeeks] = useState<Week[]>([]);
   const [lessons, setLessons] = useState<LessonLite[]>([]);
+  const [quizzes, setQuizzes] = useState<QuizLite[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingWeek, setEditingWeek] = useState<string | null>(null);
@@ -70,14 +73,17 @@ export default function ContentTab({ course }: { course: Course }) {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [w, l] = await Promise.all([
+    const [w, l, q] = await Promise.all([
       sb.from("hasa_weeks").select("*").eq("course_id", course.id).order("number"),
       sb.from("hasa_lessons").select("id, week_id, title, position, published, updated_at").eq("course_id", course.id).order("position"),
+      sb.from("hasa_quizzes").select("id, week_id, title, position, published, created_at").eq("course_id", course.id),
     ]);
     const err = w.error || l.error;
     setError(err ? friendlyError(err) : null);
     setWeeks((w.data ?? []) as Week[]);
     setLessons((l.data ?? []) as LessonLite[]);
+    // before migration 0013 there is no week_id: quizzes simply don't show here
+    setQuizzes(q.error ? [] : ((q.data ?? []) as QuizLite[]));
     setLoading(false);
   }, [course.id]);
 
@@ -117,8 +123,12 @@ export default function ContentTab({ course }: { course: Course }) {
 
   async function addLesson(week: Week) {
     if (busy) return;
-    const inWeek = lessons.filter((l) => l.week_id === week.id);
-    const position = inWeek.length ? Math.max(...inWeek.map((l) => l.position)) + 1 : 0;
+    // after every lesson and every quiz that has a set place (a quiz without one stays last)
+    const used = [
+      ...lessons.filter((l) => l.week_id === week.id).map((l) => l.position),
+      ...quizzes.filter((q) => q.week_id === week.id && q.position != null).map((q) => q.position as number),
+    ];
+    const position = used.length ? Math.max(...used) + 1 : 0;
     setBusy(true);
     const { data, error: err } = await supabase()
       .from("hasa_lessons")
@@ -130,20 +140,28 @@ export default function ContentTab({ course }: { course: Course }) {
     router.push(`/c/${course.id}/edit/${data!.id}`);
   }
 
-  async function moveLesson(week: Week, idx: number, dir: -1 | 1) {
-    const inWeek = lessons.filter((l) => l.week_id === week.id);
-    const a = inWeek[idx];
-    const b = inWeek[idx + dir];
+  const itemsOf = (week: Week) =>
+    weekItems(
+      lessons.filter((l) => l.week_id === week.id),
+      quizzes.filter((q) => q.week_id === week.id),
+    );
+
+  /** Move a lesson or quiz one place up or down in its week, then renumber the whole week so duplicates can't stick. */
+  async function moveItem(week: Week, idx: number, dir: -1 | 1) {
+    const order: WeekItem<LessonLite, QuizLite>[] = [...itemsOf(week)];
+    const a = order[idx];
+    const b = order[idx + dir];
     if (!a || !b) return;
-    // Renumber the whole week so duplicate positions can't stick around.
-    const order = [...inWeek];
     order[idx] = b;
     order[idx + dir] = a;
     await run(async () => {
       const sb = supabase();
-      for (let i = 0; i < order.length; i++) {
-        if (order[i].position === i) continue;
-        const { error: err } = await sb.from("hasa_lessons").update({ position: i }).eq("id", order[i].id);
+      for (const x of renumber(order)) {
+        if (x.item.position === x.position) continue;
+        const { error: err } =
+          x.kind === "lesson"
+            ? await sb.from("hasa_lessons").update({ position: x.position }).eq("id", (x.item as LessonLite).id)
+            : await sb.from("hasa_quizzes").update({ position: x.position }).eq("id", (x.item as QuizLite).id);
         if (err) return { error: err };
       }
       return { error: null };
@@ -179,7 +197,7 @@ export default function ContentTab({ course }: { course: Course }) {
       </div>
       {!weeks.length && <p className="muted">No weeks yet. Add Week 1 to start writing lessons.</p>}
       {weeks.map((w) => {
-        const inWeek = lessons.filter((l) => l.week_id === w.id);
+        const items = itemsOf(w);
         return (
           <section key={w.id} className="week">
             {editingWeek === w.id ? (
@@ -212,31 +230,57 @@ export default function ContentTab({ course }: { course: Course }) {
                 </div>
               </div>
             )}
-            {inWeek.map((l, i) => (
-              <div key={l.id} className="lesson-row">
-                <div className="row">
-                  <button className="icon-btn" aria-label="Move up" disabled={i === 0 || busy} onClick={() => moveLesson(w, i, -1)}>
+            {items.map((x, i) => {
+              const arrows = (
+                <>
+                  <button className="icon-btn" aria-label="Move up" disabled={i === 0 || busy} onClick={() => moveItem(w, i, -1)}>
                     ↑
                   </button>
-                  <button className="icon-btn" aria-label="Move down" disabled={i === inWeek.length - 1 || busy} onClick={() => moveLesson(w, i, 1)}>
+                  <button className="icon-btn" aria-label="Move down" disabled={i === items.length - 1 || busy} onClick={() => moveItem(w, i, 1)}>
                     ↓
                   </button>
-                  <Link href={`/c/${course.id}/edit/${l.id}`}>{l.title}</Link>
+                </>
+              );
+              if (x.kind === "quiz") {
+                const q = x.item;
+                return (
+                  <div key={`q-${q.id}`} className="lesson-row quiz-row">
+                    <div className="row">
+                      {arrows}
+                      <span className="pill quiz">Quiz</span>
+                      <Link href={`/c/${course.id}/quizzes/${q.id}`}>{q.title}</Link>
+                    </div>
+                    <div className="row">
+                      <span className={`pill ${q.published ? "on" : ""}`}>{q.published ? "Published" : "Draft"}</span>
+                      <Link className="btn btn-ghost btn-small" href={`/c/${course.id}?tab=quizzes`}>
+                        Settings
+                      </Link>
+                    </div>
+                  </div>
+                );
+              }
+              const l = x.item;
+              return (
+                <div key={l.id} className="lesson-row">
+                  <div className="row">
+                    {arrows}
+                    <Link href={`/c/${course.id}/edit/${l.id}`}>{l.title}</Link>
+                  </div>
+                  <div className="row">
+                    <span className={`pill ${l.published ? "on" : ""}`}>{l.published ? "Published" : "Draft"}</span>
+                    <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => run(() => supabase().from("hasa_lessons").update({ published: !l.published }).eq("id", l.id))}>
+                      {l.published ? "Unpublish" : "Publish"}
+                    </button>
+                    <Link className="btn btn-ghost btn-small" href={`/c/${course.id}/lesson/${l.id}`}>
+                      View
+                    </Link>
+                    <button className="btn btn-danger btn-small" disabled={busy} onClick={() => deleteLesson(l)}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
-                <div className="row">
-                  <span className={`pill ${l.published ? "on" : ""}`}>{l.published ? "Published" : "Draft"}</span>
-                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => run(() => supabase().from("hasa_lessons").update({ published: !l.published }).eq("id", l.id))}>
-                    {l.published ? "Unpublish" : "Publish"}
-                  </button>
-                  <Link className="btn btn-ghost btn-small" href={`/c/${course.id}/lesson/${l.id}`}>
-                    View
-                  </Link>
-                  <button className="btn btn-danger btn-small" disabled={busy} onClick={() => deleteLesson(l)}>
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
             <div className="lesson-row">
               <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => addLesson(w)}>
                 + Add lesson

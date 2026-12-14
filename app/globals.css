@@ -68,6 +68,8 @@ a.card:hover { transform: translateY(-2px); border-color: var(--accent); }
 .pill { display: inline-block; font-size: .78rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; background: #ece3d1; color: var(--muted); }
 .pill.on { background: var(--teal-soft); color: var(--teal); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.quiz { background: #f6dfcf; color: var(--accent-ink); }
+.lesson-row.quiz-row { background: #fbf3e9; }
 
 /* Forms */
 label { display: block; font-weight: 700; font-size: .92rem; margin-bottom: .25rem; }

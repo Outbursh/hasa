@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
-import type { Course, Lesson, Week } from "@/lib/types";
-import StudentQuizzes from "@/components/course/StudentQuizzes";
+import type { Course, Lesson, Quiz, Week } from "@/lib/types";
+import StudentQuizzes, { QuizRow, type QuizListItem } from "@/components/course/StudentQuizzes";
+import { weekItems } from "@/lib/weekItems";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published">;
+type QuizPlace = Pick<Quiz, "id" | "week_id" | "position" | "created_at">;
 
-/** Published weeks and their published lessons. Teachers see everything through RLS, so filter here too. */
+/** Published weeks with their published lessons and quizzes in the teacher's order. Teachers see everything through RLS, so filter here too. */
 export default function StudentView({ course, previewAsTeacher }: { course: Course; previewAsTeacher?: boolean }) {
   const [weeks, setWeeks] = useState<Week[]>([]);
   const [lessons, setLessons] = useState<LessonLite[]>([]);
+  const [places, setPlaces] = useState<QuizPlace[]>([]);
+  const [quizInfo, setQuizInfo] = useState<Map<string, QuizListItem>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,15 +23,19 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
     let active = true;
     (async () => {
       const sb = supabase();
-      const [w, l] = await Promise.all([
+      const [w, l, qp, ql] = await Promise.all([
         sb.from("hasa_weeks").select("*").eq("course_id", course.id).eq("published", true).order("number"),
         sb.from("hasa_lessons").select("id, week_id, title, position, published").eq("course_id", course.id).eq("published", true).order("position"),
+        sb.from("hasa_quizzes").select("id, week_id, position, created_at").eq("course_id", course.id).eq("published", true),
+        sb.rpc("hasa_quiz_student_list", { p_course: course.id }),
       ]);
       if (!active) return;
       const err = w.error || l.error;
       if (err) setError(friendlyError(err));
       setWeeks((w.data ?? []) as Week[]);
       setLessons((l.data ?? []) as LessonLite[]);
+      setPlaces(qp.error ? [] : ((qp.data ?? []) as QuizPlace[]));
+      setQuizInfo(new Map(((ql.data ?? []) as QuizListItem[]).map((q) => [q.id, q])));
       setLoading(false);
     })();
     return () => {
@@ -37,6 +45,12 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
 
   if (loading) return <p className="center-note">Loading lessons…</p>;
   if (error) return <div className="notice bad">{error}</div>;
+
+  // quizzes shown inside a visible week; any others (hidden week, or before migration 0013) are listed on their own
+  const visibleWeeks = new Set(weeks.map((w) => w.id));
+  const placed = places.filter((p) => p.week_id && visibleWeeks.has(p.week_id) && quizInfo.has(p.id));
+  const placedIds = placed.map((p) => p.id);
+
   if (!weeks.length)
     return (
       <div>
@@ -47,9 +61,13 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
 
   return (
     <div>
-      <StudentQuizzes courseId={course.id} />
+      <StudentQuizzes courseId={course.id} except={placedIds} />
       {weeks.map((w) => {
-        const ls = lessons.filter((l) => l.week_id === w.id);
+        const items = weekItems(
+          lessons.filter((l) => l.week_id === w.id),
+          placed.filter((p) => p.week_id === w.id),
+        );
+        let n = 0;
         return (
           <section key={w.id} className="week">
             <div className="week-head">
@@ -59,14 +77,18 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
                 {w.summary && <p className="small muted" style={{ margin: ".2rem 0 0" }}>{w.summary}</p>}
               </div>
             </div>
-            {ls.length ? (
-              ls.map((l, i) => (
-                <div key={l.id} className="lesson-row">
-                  <Link href={`/c/${course.id}/lesson/${l.id}`}>
-                    {i + 1}. {l.title}
-                  </Link>
-                </div>
-              ))
+            {items.length ? (
+              items.map((x) =>
+                x.kind === "quiz" ? (
+                  <QuizRow key={`q-${x.item.id}`} courseId={course.id} q={quizInfo.get(x.item.id)!} />
+                ) : (
+                  <div key={x.item.id} className="lesson-row">
+                    <Link href={`/c/${course.id}/lesson/${x.item.id}`}>
+                      {++n}. {x.item.title}
+                    </Link>
+                  </div>
+                ),
+              )
             ) : (
               <div className="empty">No lessons in this week yet.</div>
             )}

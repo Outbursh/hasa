@@ -32,14 +32,39 @@ export function quizStatus(q: QuizListItem): { label: string; tone: "on" | "warn
   return { label: "Open", tone: "on" };
 }
 
-/** Published quizzes in a course, as the signed-in student sees them. */
-export default function StudentQuizzes({ courseId }: { courseId: string }) {
-  const [list, setList] = useState<QuizListItem[] | null>(null);
+/** One quiz as a row in a week's list (student view). */
+export function QuizRow({ courseId, q }: { courseId: string; q: QuizListItem }) {
+  const st = quizStatus(q);
+  return (
+    <div className="lesson-row quiz-row">
+      <div className="row">
+        <span className="pill quiz">Quiz</span>
+        <Link href={`/c/${courseId}/quiz/${q.id}`}>{q.title}</Link>
+      </div>
+      <div className="row">
+        {q.best != null && (
+          <span className="small">
+            Best: <strong>{q.best}</strong>/{q.total}
+          </span>
+        )}
+        <span className={`pill ${st.tone}`}>{st.label}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Published quizzes in a course, as the signed-in student sees them. Quizzes are normally shown inside their week;
+ * `except` lists the ones already shown there, so this only lists the rest (e.g. a quiz placed in a hidden week).
+ */
+export default function StudentQuizzes({ courseId, except }: { courseId: string; except?: string[] }) {
+  const [all, setAll] = useState<QuizListItem[] | null>(null);
   useEffect(() => {
     supabase()
       .rpc("hasa_quiz_student_list", { p_course: courseId })
-      .then(({ data }) => setList((data as QuizListItem[] | null) ?? []));
+      .then(({ data }) => setAll((data as QuizListItem[] | null) ?? []));
   }, [courseId]);
+  const list = all?.filter((q) => !except?.includes(q.id));
   if (!list?.length) return null;
   return (
     <section className="week">

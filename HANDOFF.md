@@ -270,3 +270,16 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   `components/course/GradingTab.tsx`), a component picker on each quiz (`components/course/QuizzesTab.tsx`, writes component_id),
   client term/final math (`lib/grading.ts`), and the teacher **Gradebook** course tab (rows=students, cells=components by
   term, quiz cells read-only, manual cells editable, term+final columns, CSV). Then re-run the dry run against live (rolled back).
+
+## Quizzes placed in the week list (branch `quiz-in-week`, 2026-12-14)
+- Earl: "the quiz shows on every lesson, it should be shown as last lesson on the specific week where the teacher can also arrange
+  where it is placed". The "Quiz on this lesson" block from PR #1 is removed (`hasa_lesson_quizzes` stays in the DB, unused).
+- Migration `0013_hasa_quiz_placement.sql`: `hasa_quizzes.week_id` (auto = week of the later range lesson, via trigger
+  `hasa_quizzes_place`; follows a range change unless a week is chosen in the same update; deleted week → auto again) and
+  `position` (same numbers as lesson positions, a lesson wins ties; null = after all lessons, so it stays last). Dry run
+  `supabase/tests/0013_quiz_placement_dryrun.sql` 11/0 locally (also with 0011 either order; 0012 tests still 17/0 on top).
+  **Not yet applied**: the live dry run stopped on the Supabase connector's confirmation prompt (no answer in time; nothing ran).
+- App: `lib/weekItems.ts` (merge + renumber; a quiz moved to the end gets position null). Weeks & lessons tab shows quiz rows
+  with ↑/↓ and Settings; student course page shows the quiz inside its week (quizzes in hidden weeks fall back to the top list);
+  lesson Previous/Next step onto a placed quiz; Quizzes tab has "Show in week". Before 0013 is applied the app degrades to the
+  old top "Quizzes" list (selects of week_id fail quietly).
