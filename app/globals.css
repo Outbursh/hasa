@@ -69,6 +69,8 @@ a.card:hover { transform: translateY(-2px); border-color: var(--accent); }
 .pill.on { background: var(--teal-soft); color: var(--teal); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .card.focus-ring { border-color: var(--accent); box-shadow: 0 0 0 3px #f6dfcf; }
+.older-login { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+.older-login > summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
 .pill.quiz { background: #f6dfcf; color: var(--accent-ink); }
 .lesson-row.quiz-row { background: #fbf3e9; }
 

@@ -13,7 +13,8 @@ import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
  * Auth → URL Configuration → Redirect URLs containing https://hasa-two.vercel.app/** (and localhost for dev).
  * On a Vercel preview copy the button is replaced by a note (see lib/site.ts): Supabase would send the user to Chainage.
  */
-export default function GoogleSignIn({ next }: { next: string }) {
+/** divider: show the "or use email" line under the button (only where an email form follows). */
+export default function GoogleSignIn({ next, divider = true }: { next: string; divider?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
@@ -74,7 +75,7 @@ export default function GoogleSignIn({ next }: { next: string }) {
         {busy ? "Opening Google…" : "Continue with Google"}
       </button>
       {error && <div className="notice bad small mt">{error}</div>}
-      <div className="or-divider"><span>or use email</span></div>
+      {divider && <div className="or-divider"><span>or use email</span></div>}
     </div>
   );
 }

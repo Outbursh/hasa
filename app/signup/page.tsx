@@ -119,7 +119,7 @@ function SignupForm() {
       return;
     }
     if (data.session) router.replace(next);
-    else setInfo(`Account created. We sent a confirmation link to ${cleanEmail}: open it, then sign in. Check your spam folder if it doesn't arrive in a few minutes.`);
+    else setInfo("Account created. Sign in to continue.");
   }
 
   return (
@@ -127,7 +127,16 @@ function SignupForm() {
       <h1>Create your account</h1>
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
       {captureNote && <div className="notice bad small">{captureNote}</div>}
-      <GoogleSignIn next={next} />
+      {/* New accounts are Google-only (migration 0015). The email form appears only on a browser opened from the vault's
+          test-capture link, whose secret code lets the database create that test account. */}
+      <GoogleSignIn next={next} divider={!!capture} />
+      {!capture && (
+        <p className="small muted">
+          Hasa uses Google sign-in: use your school or personal Google account. Your Google name becomes your name in your classes, so
+          make sure it&apos;s your real first and last name. You can correct it later under Account.
+        </p>
+      )}
+      {capture && (
       <form onSubmit={submit}>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
@@ -155,9 +164,10 @@ function SignupForm() {
         {error && <div className="notice bad">{error}</div>}
         {info && <div className="notice ok">{info}</div>}
         <button className="btn btn-accent btn-full" disabled={busy}>
-          {busy ? "Creating…" : "Create account"}
+          {busy ? "Creating…" : "Create test account"}
         </button>
       </form>
+      )}
       <p className="small mt">
         Have an account? <Link href={`/login${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Sign in</Link>
       </p>

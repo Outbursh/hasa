@@ -7,7 +7,7 @@ import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 import GoogleSignIn from "@/components/GoogleSignIn";
-import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
+import { isUnlistedPreview } from "@/lib/site";
 
 function LoginForm() {
   const router = useRouter();
@@ -18,8 +18,9 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState(false);
-  const [resent, setResent] = useState<string | null>(null);
+  // Hasa signs people in with Google; email + password stays only for accounts made before that (and on previews, where Google is off)
+  const [preview, setPreview] = useState(false);
+  useEffect(() => setPreview(isUnlistedPreview()), []);
 
   useEffect(() => {
     if (!loading && session) router.replace(next);
@@ -30,31 +31,22 @@ function LoginForm() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    setResent(null);
     const { error: err } = await supabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
-    // email sign-ups must open the link Hasa emailed them before the first sign-in (migration 0015)
-    setUnconfirmed(!!err && /not confirmed/i.test(err.message));
     if (err) setError(friendlyError(err));
     else router.replace(next);
-  }
-
-  async function resend() {
-    if (busy) return;
-    setBusy(true);
-    const { error: err } = await supabase().auth.resend({
-      type: "signup",
-      email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${isUnlistedPreview() ? LIVE_ORIGIN : window.location.origin}/login` },
-    });
-    setBusy(false);
-    setResent(err ? friendlyError(err) : `A new confirmation link is on its way to ${email.trim().toLowerCase()}. Check your spam folder too.`);
   }
 
   return (
     <div className="narrow card">
       <h1>Sign in</h1>
-      <GoogleSignIn next={next} />
+      <GoogleSignIn next={next} divider={false} />
+      <details className="older-login" open={preview || undefined}>
+        <summary>Sign in with email and password (older accounts)</summary>
+        <p className="small muted" style={{ marginTop: ".4rem" }}>
+          Made your Hasa account with a password before? It still works here. If it&apos;s a Gmail address, you can also tap
+          Continue with Google: it opens the same account, with your courses and scores.
+        </p>
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="email">Email</label>
@@ -65,20 +57,15 @@ function LoginForm() {
           <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <div className="notice bad">{error}</div>}
-        {unconfirmed && (
-          <div className="row" style={{ marginBottom: ".8rem" }}>
-            <button type="button" className="btn btn-ghost btn-small" disabled={busy || !email.trim()} onClick={resend}>
-              Send the confirmation link again
-            </button>
-          </div>
-        )}
-        {resent && <div className="notice info small">{resent}</div>}
         <button className="btn btn-accent btn-full" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <div className="spread mt small">
+      <div className="small mt">
         <Link href="/forgot">Forgot password?</Link>
+      </div>
+      </details>
+      <div className="spread mt small">
         <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>
       </div>
     </div>
