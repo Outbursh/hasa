@@ -57,7 +57,7 @@ only then does the student see it.
 5. Finish: `set local role hasa_reviewer; select public.hasa_review_run_finish('<run_id>', <number of items reviewed>, '<short summary>');`
    If there were too many items to review properly (more than about 80), review questions first, then published lessons, and do
    **not** call run_finish; leave the run open so the next run covers the rest. Say so in your summary.
-## Written answers (after the lesson review, in the same run)
+## Written answers (after step 4 and before step 5, in the same run)
 W1. Get the waiting answers: `set local role hasa_reviewer; select * from public.hasa_review_written_pending(200);`
     Each row: `mark_id`, course code and level, quiz and lesson title, `question_prompt`, `model_answer`, `rubric` (may be empty),
     `max_points`, and the student's `answer`. There are no student names, on purpose. If the function doesn't exist yet
