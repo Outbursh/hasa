@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import CourseCover from "@/components/CourseCover";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { RequireAuth, useAuth } from "@/lib/auth";
@@ -95,7 +96,10 @@ function CoursePage() {
       <Link href="/dashboard" className="small">
         ← My courses
       </Link>
-      <div className="spread mt" style={{ marginTop: ".6rem" }}>
+      <div className="mt" style={{ marginTop: ".6rem" }}>
+        <CourseCover course={course} variant="banner" />
+      </div>
+      <div className="spread mt" style={{ marginTop: ".8rem" }}>
         <div>
           <span className="course-code">{course.code}</span>
           <h1 style={{ marginTop: ".2rem", marginBottom: ".2rem" }}>{course.title}</h1>

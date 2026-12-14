@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import CourseCover from "@/components/CourseCover";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RequireAuth, useAuth } from "@/lib/auth";
@@ -30,7 +31,8 @@ interface TeacherRequest {
 
 function CourseCard({ c, badge, waiting = 0 }: { c: Course; badge?: string; waiting?: number }) {
   return (
-    <Link className="card" href={`/c/${c.id}`}>
+    <Link className="card course-card" href={`/c/${c.id}`}>
+      <CourseCover course={c} />
       <div className="spread">
         <span className="course-code">{c.code}</span>
         <span className="row" style={{ gap: ".3rem" }}>

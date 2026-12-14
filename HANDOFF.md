@@ -340,3 +340,11 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Page transitions (Earl: "the whole page does not change but its like were moving only from one part of the page"): `app/template.tsx`
   wraps each page in `.page-enter` (fade + 10 px rise, 0.28 s); the header lives in layout.tsx and stays put. Off under
   prefers-reduced-motion. Checked: landing → Sign in makes 0 full page loads and keeps the same header element.
+
+## Course covers (2026-12-14)
+- Earl: "something like pictures for courses like in coursera". Migration `0016_hasa_course_cover.sql` (additive): `hasa_courses.cover_url`
+  (only hasa-media public URLs on this project). Teachers upload in Sections & joining → Course picture (to hasa-media/<course>/cover/,
+  shrunk to 1600 px first). `components/CourseCover.tsx` shows it on dashboard course cards (2.1:1) and as the course-page banner (4.2:1);
+  without a picture: a banig-pattern cover in one of 6 colours picked from the course code, with the code on it.
+- `lib/image.ts` shrinkImage(): JPEG/PNG/WebP over 1600 px or 1.5 MB are re-encoded as JPEG in the browser; also used by the lesson
+  editor's image upload, so phone photos no longer hit the 5 MB limit.

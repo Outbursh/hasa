@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Section } from "@/lib/types";
 import { confirmDialog, copyText, promptDialog } from "@/lib/dialog";
+import { shrinkImage } from "@/lib/image";
+import CourseCover from "@/components/CourseCover";
 
 export default function SettingsTab({ course, onChange, isOwner }: { course: Course; onChange: () => Promise<void> | void; isOwner: boolean }) {
   const router = useRouter();
@@ -42,6 +44,38 @@ export default function SettingsTab({ course, onChange, isOwner }: { course: Cou
   useEffect(() => {
     loadSections();
   }, [loadSections]);
+
+  /** Course picture: shrink, upload to hasa-media/<course>/cover/, save the public URL on the course. */
+  async function uploadCover(original: File) {
+    if (busy) return;
+    setBusy(true);
+    setMsg(null);
+    setError(null);
+    const file = await shrinkImage(original, 1600);
+    if (file.size > 5 * 1024 * 1024) {
+      setBusy(false);
+      return setError("That picture is over 5 MB even after shrinking. Try a smaller one.");
+    }
+    const sb = supabase();
+    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/gif" ? "gif" : file.type === "image/svg+xml" ? "svg" : "jpg";
+    const path = `${course.id}/cover/${Date.now()}.${ext}`;
+    const up = await sb.storage.from("hasa-media").upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error) {
+      setBusy(false);
+      return setError(`Upload failed: ${friendlyError(up.error)}`);
+    }
+    const url = sb.storage.from("hasa-media").getPublicUrl(path).data.publicUrl;
+    const { error: err } = await sb.from("hasa_courses").update({ cover_url: url }).eq("id", course.id);
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    setMsg("Course picture saved.");
+    await onChange();
+  }
+
+  async function removeCover() {
+    if (!(await confirmDialog("Remove the course picture? The course goes back to its patterned cover.", { confirmLabel: "Remove picture" }))) return;
+    if (await act(() => supabase().from("hasa_courses").update({ cover_url: null }).eq("id", course.id), "Course picture removed.")) await onChange();
+  }
 
   async function act(fn: () => PromiseLike<{ error: unknown }>, ok?: string) {
     if (busy) return false;
@@ -245,6 +279,35 @@ Type the course code (${course.code}) to confirm.`,
             Add section
           </button>
         </form>
+      </section>
+
+      <section className="card">
+        <h3>Course picture</h3>
+        <p className="small muted">Shown on the course card in everyone&apos;s Courses page and at the top of the course. A wide picture works best (about 2:1). Without one, the course gets a patterned cover with its code.</p>
+        <div style={{ maxWidth: 420 }}>
+          <CourseCover course={course} />
+        </div>
+        <div className="row mt" style={{ marginTop: ".7rem" }}>
+          <label className="btn btn-small" style={{ margin: 0 }}>
+            {busy ? "Saving…" : course.cover_url ? "Replace picture" : "Upload picture"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) uploadCover(f);
+              }}
+            />
+          </label>
+          {course.cover_url && (
+            <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={removeCover}>
+              Remove picture
+            </button>
+          )}
+        </div>
       </section>
 
       <form className="card" onSubmit={saveDetails}>
