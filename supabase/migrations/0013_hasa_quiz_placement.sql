@@ -44,8 +44,7 @@ begin
   return new;
 end $$;
 revoke all on function public.hasa_quiz_place() from public, anon, authenticated;
-drop trigger if exists hasa_quizzes_place on public.hasa_quizzes;
-create trigger hasa_quizzes_place before insert or update of week_id, start_lesson_id, end_lesson_id on public.hasa_quizzes
+create or replace trigger hasa_quizzes_place before insert or update of week_id, start_lesson_id, end_lesson_id on public.hasa_quizzes
   for each row execute function public.hasa_quiz_place();
 
 -- existing quizzes: automatic week, last in it
