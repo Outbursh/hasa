@@ -9,12 +9,12 @@ import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
 import LessonPractice from "@/components/LessonPractice";
 import type { Course, Lesson, Quiz, Week } from "@/lib/types";
-import { weekItems } from "@/lib/weekItems";
+import { quizWeek, weekItems } from "@/lib/weekItems";
 
 /** Previous/next stop in the course: a lesson, or a quiz where the teacher placed it in the week. */
 type Nav = { href: string; title: string } | null;
 type LessonNav = Pick<Lesson, "id" | "title" | "week_id" | "position" | "published">;
-type QuizNav = Pick<Quiz, "id" | "title" | "week_id" | "position" | "published" | "created_at">;
+type QuizNav = Pick<Quiz, "id" | "title" | "week_id" | "position" | "published" | "created_at" | "start_lesson_id" | "end_lesson_id">;
 
 function LessonPage() {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -51,13 +51,15 @@ function LessonPage() {
         const [w, all, qz] = await Promise.all([
           sb.from("hasa_weeks").select("*").eq("course_id", id).order("number"),
           sb.from("hasa_lessons").select("id, title, week_id, position, published").eq("course_id", id),
-          sb.from("hasa_quizzes").select("id, title, week_id, position, published, created_at").eq("course_id", id),
+          sb.from("hasa_quizzes").select("id, title, week_id, position, published, created_at, start_lesson_id, end_lesson_id").eq("course_id", id),
         ]);
         if (!active) return;
         const weeks = ((w.data ?? []) as Week[]).filter((x) => teacher || x.published);
         setWeek(((w.data ?? []) as Week[]).find((x) => x.id === les.week_id) ?? null);
         const ls = ((all.data ?? []) as LessonNav[]).filter((x) => teacher || x.published);
-        const qs = qz.error ? [] : ((qz.data ?? []) as QuizNav[]).filter((x) => teacher || x.published);
+        const qs = qz.error
+          ? []
+          : ((qz.data ?? []) as QuizNav[]).filter((x) => teacher || x.published).map((x) => ({ ...x, week_id: quizWeek(x, ls, weeks) }));
         const seq: Nav[] = weeks.flatMap((wk) =>
           weekItems(
             ls.filter((x) => x.week_id === wk.id),

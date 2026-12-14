@@ -8,7 +8,7 @@
 --    same number comes first). Empty = after all the week's lessons, so a quiz stays last when lessons are added later.
 --    The app writes it when the teacher moves the quiz with ↑/↓ and empties it again when the quiz is moved to the end.
 -- Students already read published quizzes through the hasa_quizzes_student policy; no new function is exposed.
--- Neither column is in the audit trigger's list, so moving a quiz isn't logged as a settings change.
+-- Additive only (no drop, no row changes). Neither column is in the audit trigger's list, so moving a quiz isn't logged as a settings change.
 -- Undo:
 --   drop trigger if exists hasa_quizzes_place on public.hasa_quizzes; drop function if exists public.hasa_quiz_place();
 --   drop function if exists public.hasa_quiz_default_week(uuid, uuid);
@@ -47,6 +47,5 @@ revoke all on function public.hasa_quiz_place() from public, anon, authenticated
 create or replace trigger hasa_quizzes_place before insert or update of week_id, start_lesson_id, end_lesson_id on public.hasa_quizzes
   for each row execute function public.hasa_quiz_place();
 
--- existing quizzes: automatic week, last in it
-update public.hasa_quizzes set week_id = public.hasa_quiz_default_week(start_lesson_id, end_lesson_id), position = null
- where week_id is null;
+-- Existing quizzes keep week_id empty until their next save; the app treats an empty week as "the week of the last lesson,
+-- last in it" (lib/weekItems.ts quizWeek), the same rule as the trigger. No row is rewritten here.

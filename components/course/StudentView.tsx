@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Lesson, Quiz, Week } from "@/lib/types";
 import StudentQuizzes, { QuizRow, type QuizListItem } from "@/components/course/StudentQuizzes";
-import { weekItems } from "@/lib/weekItems";
+import { quizWeek, weekItems } from "@/lib/weekItems";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published">;
-type QuizPlace = Pick<Quiz, "id" | "week_id" | "position" | "created_at">;
+type QuizPlace = Pick<Quiz, "id" | "week_id" | "position" | "created_at" | "start_lesson_id" | "end_lesson_id">;
 
 /** Published weeks with their published lessons and quizzes in the teacher's order. Teachers see everything through RLS, so filter here too. */
 export default function StudentView({ course, previewAsTeacher }: { course: Course; previewAsTeacher?: boolean }) {
@@ -26,15 +26,17 @@ export default function StudentView({ course, previewAsTeacher }: { course: Cour
       const [w, l, qp, ql] = await Promise.all([
         sb.from("hasa_weeks").select("*").eq("course_id", course.id).eq("published", true).order("number"),
         sb.from("hasa_lessons").select("id, week_id, title, position, published").eq("course_id", course.id).eq("published", true).order("position"),
-        sb.from("hasa_quizzes").select("id, week_id, position, created_at").eq("course_id", course.id).eq("published", true),
+        sb.from("hasa_quizzes").select("id, week_id, position, created_at, start_lesson_id, end_lesson_id").eq("course_id", course.id).eq("published", true),
         sb.rpc("hasa_quiz_student_list", { p_course: course.id }),
       ]);
       if (!active) return;
       const err = w.error || l.error;
       if (err) setError(friendlyError(err));
-      setWeeks((w.data ?? []) as Week[]);
-      setLessons((l.data ?? []) as LessonLite[]);
-      setPlaces(qp.error ? [] : ((qp.data ?? []) as QuizPlace[]));
+      const ws = (w.data ?? []) as Week[];
+      const ls = (l.data ?? []) as LessonLite[];
+      setWeeks(ws);
+      setLessons(ls);
+      setPlaces(qp.error ? [] : ((qp.data ?? []) as QuizPlace[]).map((x) => ({ ...x, week_id: quizWeek(x, ls, ws) })));
       setQuizInfo(new Map(((ql.data ?? []) as QuizListItem[]).map((q) => [q.id, q])));
       setLoading(false);
     })();

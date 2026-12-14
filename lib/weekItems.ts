@@ -34,3 +34,21 @@ export function weekItems<L extends { id: string; position: number }, Q extends 
 export function renumber<L, Q>(order: WeekItem<L, Q>[]): { kind: "lesson" | "quiz"; item: L | Q; position: number | null }[] {
   return order.map((x, i) => ({ kind: x.kind, item: x.item, position: x.kind === "quiz" && i === order.length - 1 ? null : i }));
 }
+
+/**
+ * The week a quiz is listed in: its chosen/stored week, or, when empty (quizzes made before migration 0013), the week of
+ * whichever of its first and last lessons comes later in course order, the same rule as the database's hasa_quiz_default_week.
+ * Returns null when neither lesson is visible (e.g. a student can't see those lessons): the quiz then goes in the top list.
+ */
+export function quizWeek(
+  q: { week_id?: string | null; start_lesson_id?: string; end_lesson_id?: string },
+  lessons: { id: string; week_id: string; position: number }[],
+  weeks: { id: string; number: number }[],
+): string | null {
+  if (q.week_id) return q.week_id;
+  const num = new Map(weeks.map((w) => [w.id, w.number]));
+  const ends = lessons.filter((l) => (l.id === q.start_lesson_id || l.id === q.end_lesson_id) && num.has(l.week_id));
+  if (!ends.length) return null;
+  ends.sort((a, b) => (num.get(b.week_id) ?? 0) - (num.get(a.week_id) ?? 0) || b.position - a.position);
+  return ends[0].week_id;
+}

@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { supabase, friendlyError } from "@/lib/supabase";
 import type { Course, Lesson, Quiz, Week } from "@/lib/types";
 import { confirmDialog } from "@/lib/dialog";
-import { renumber, weekItems, type WeekItem } from "@/lib/weekItems";
+import { quizWeek, renumber, weekItems, type WeekItem } from "@/lib/weekItems";
 
 type LessonLite = Pick<Lesson, "id" | "week_id" | "title" | "position" | "published" | "updated_at">;
-type QuizLite = Pick<Quiz, "id" | "week_id" | "title" | "position" | "published" | "created_at">;
+type QuizLite = Pick<Quiz, "id" | "week_id" | "title" | "position" | "published" | "created_at" | "start_lesson_id" | "end_lesson_id">;
 
 function WeekEditor({ week, onSaved, onCancel }: { week: Week; onSaved: () => void; onCancel: () => void }) {
   const [title, setTitle] = useState(week.title);
@@ -76,14 +76,16 @@ export default function ContentTab({ course }: { course: Course }) {
     const [w, l, q] = await Promise.all([
       sb.from("hasa_weeks").select("*").eq("course_id", course.id).order("number"),
       sb.from("hasa_lessons").select("id, week_id, title, position, published, updated_at").eq("course_id", course.id).order("position"),
-      sb.from("hasa_quizzes").select("id, week_id, title, position, published, created_at").eq("course_id", course.id),
+      sb.from("hasa_quizzes").select("id, week_id, title, position, published, created_at, start_lesson_id, end_lesson_id").eq("course_id", course.id),
     ]);
     const err = w.error || l.error;
     setError(err ? friendlyError(err) : null);
-    setWeeks((w.data ?? []) as Week[]);
-    setLessons((l.data ?? []) as LessonLite[]);
-    // before migration 0013 there is no week_id: quizzes simply don't show here
-    setQuizzes(q.error ? [] : ((q.data ?? []) as QuizLite[]));
+    const ws = (w.data ?? []) as Week[];
+    const ls = (l.data ?? []) as LessonLite[];
+    setWeeks(ws);
+    setLessons(ls);
+    // before migration 0013 there is no week_id: quizzes simply don't show here. An empty week = the automatic week.
+    setQuizzes(q.error ? [] : ((q.data ?? []) as QuizLite[]).map((x) => ({ ...x, week_id: quizWeek(x, ls, ws) })));
     setLoading(false);
   }, [course.id]);
 
