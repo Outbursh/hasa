@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AuthShell from "@/components/AuthShell";
 import { useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
@@ -26,7 +27,8 @@ export default function ForgotPage() {
   }
 
   return (
-    <div className="narrow card">
+    <AuthShell>
+    <div className="card auth-card">
       <h1>Reset your password</h1>
       {sent ? (
         <div className="notice ok">
@@ -49,5 +51,6 @@ export default function ForgotPage() {
         <Link href="/login">Back to sign in</Link>
       </p>
     </div>
+    </AuthShell>
   );
 }
