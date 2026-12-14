@@ -27,10 +27,12 @@ export default function ReviewCard({ review, myId, isReviewer, showCourse, onCha
   const [error, setError] = useState<string | null>(null);
   const closed = review.status === "resolved" || review.status === "dismissed";
 
+  /** null = the daily review task; otherwise the person's name when the viewer may see it, else their role */
   function who(author: string | null) {
-    if (!author) return "Hasa review";
-    if (author === myId) return "You";
-    return isReviewer ? "Teacher" : "Reviewer";
+    if (!author) return "Hasa daily review";
+    const name = review.names?.[author];
+    if (author === myId) return name ? `You (${name})` : "You";
+    return name ?? (isReviewer ? "Teacher" : "Reviewer");
   }
 
   async function run(fn: () => PromiseLike<{ error: unknown }>, clear = true) {
@@ -59,7 +61,7 @@ export default function ReviewCard({ review, myId, isReviewer, showCourse, onCha
       </div>
       <h3 style={{ margin: ".5rem 0 .2rem" }}>{review.summary}</h3>
       <p className="small muted" style={{ margin: 0 }}>
-        {review.itemLabel}
+        Flagged by <b>{who(review.created_by)}</b> · {review.itemLabel}
         {editHref && <> · <Link href={editHref}>Open the lesson</Link></>}
         {review.question_id && <> · <Link href={`/c/${review.course_id}?tab=bank`}>Question bank</Link></>}
       </p>

@@ -8,8 +8,8 @@ import PasswordInput from "@/components/PasswordInput";
 function Account() {
   const { profile, refreshProfile } = useAuth();
   const me = profile!;
-  const [first, setFirst] = useState(me.first_name ?? "");
-  const [last, setLast] = useState(me.last_name ?? "");
+  const [first, setFirst] = useState((me.first_name ?? "").toUpperCase());
+  const [last, setLast] = useState((me.last_name ?? "").toUpperCase());
   const [school, setSchool] = useState(me.school ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,11 +57,11 @@ function Account() {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
             <label>First name</label>
-            <input type="text" value={first} onChange={(e) => setFirst(e.target.value)} />
+            <input type="text" value={first} onChange={(e) => setFirst(e.target.value.toUpperCase())} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
             <label>Last name</label>
-            <input type="text" value={last} onChange={(e) => setLast(e.target.value)} />
+            <input type="text" value={last} onChange={(e) => setLast(e.target.value.toUpperCase())} />
           </div>
         </div>
         <div className="field">
