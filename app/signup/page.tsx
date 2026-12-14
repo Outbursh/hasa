@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AuthShell from "@/components/AuthShell";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
@@ -123,7 +124,8 @@ function SignupForm() {
   }
 
   return (
-    <div className="narrow card">
+    <AuthShell>
+    <div className="card auth-card">
       <h1>Create your account</h1>
       <p className="muted small">Students and teachers start here. Teachers can request teacher access after signing in.</p>
       {captureNote && <div className="notice bad small">{captureNote}</div>}
@@ -172,6 +174,7 @@ function SignupForm() {
         Have an account? <Link href={`/login${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Sign in</Link>
       </p>
     </div>
+    </AuthShell>
   );
 }
 

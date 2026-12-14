@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AuthShell from "@/components/AuthShell";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
@@ -38,7 +39,8 @@ function LoginForm() {
   }
 
   return (
-    <div className="narrow card">
+    <AuthShell>
+    <div className="card auth-card">
       <h1>Sign in</h1>
       <GoogleSignIn next={next} divider={false} />
       <details className="older-login" open={preview || undefined}>
@@ -69,6 +71,7 @@ function LoginForm() {
         <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>
       </div>
     </div>
+    </AuthShell>
   );
 }
 

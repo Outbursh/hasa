@@ -326,3 +326,10 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Apply 0015 only after this branch is live (the old sign-up page would show the raw "Database error saving new user").
 - Also on this branch: 0011 dry run fixed (37/0 on top of 0012–0014) and the Test Yourself "Show answer" rule in docs/daily-review.md
   (the scheduled task's own prompt still needs the same edit: blocked without Earl's explicit OK).
+
+## Sign-in page panel (2026-12-14)
+- Earl: "the signin page is too blank, lets have something aside from sign in feature". `components/AuthShell.tsx` wraps /login,
+  /signup and /forgot: the form card beside a dark banig-pattern Hasa panel (white logo, "“Hasa” means to sharpen", "Sharpen a little
+  every week.", three points: join with a code, lessons week by week with Show answer, fair quizzes; link to the guide). Phone: card
+  first, panel below. Styles `.auth-*` in globals.css.
+- 0015 (Google-only) was applied 2026-12-14 ~14:30 PHT after PR #5 went live (stored md5 = file md5; 0 unconfirmed accounts).
