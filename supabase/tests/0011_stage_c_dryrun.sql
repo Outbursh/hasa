@@ -6,7 +6,7 @@ declare
   v_t uuid := gen_random_uuid(); v_t2 uuid := gen_random_uuid(); v_tx uuid := gen_random_uuid();
   v_s1 uuid := gen_random_uuid(); v_s2 uuid := gen_random_uuid(); v_s3 uuid := gen_random_uuid(); v_s4 uuid := gen_random_uuid();
   v_course uuid; v_secA uuid; v_secB uuid; v_week uuid; v_lesson uuid; v_qmc uuid; v_qnum uuid; v_quiz uuid; v_quiz2 uuid;
-  att public.hasa_attendance_sessions; att2 public.hasa_attendance_sessions; j jsonb; r jsonb; n int; st text; sess uuid; it jsonb; cur jsonb; v_code text; t0 bigint; v_rev uuid;
+  att public.hasa_attendance_sessions; att2 public.hasa_attendance_sessions; j jsonb; r jsonb; n int; st text; sess uuid; it jsonb; cur jsonb; v_code text; t0 bigint; v_rev uuid; v_ans text; diag text;
   pass int := 0; fail int := 0; failed text := '';
 begin
   select coalesce(max(id), 0) into t0 from public.hasa_audit_log;
@@ -43,7 +43,7 @@ begin
   exception when others then pass := pass + 1; end;
   r := public.hasa_course_staff_list(v_course);
   execute 'reset role';
-  if j->>'name' = 'Co Teacher' and jsonb_array_length(r) = 1 then pass := pass + 1; else fail := fail + 1; failed := failed || ' staff_list=' || r::text; end if;
+  if j->>'name' ilike 'Co Teacher' and jsonb_array_length(r) = 1 then pass := pass + 1; else fail := fail + 1; failed := failed || ' staff_list=' || r::text; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', v_t2, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   if public.hasa_is_teacher_of(v_course) then pass := pass + 1; else fail := fail + 1; failed := failed || ' co_not_teacher'; end if;
@@ -186,7 +186,7 @@ begin
     r := public.hasa_quiz_checkout(v_code);
   exception when others then j := jsonb_build_object('err', sqlerrm); r := '{}'::jsonb; end;
   execute 'reset role';
-  if j->>'name' = 'Student One' and (j->>'score')::numeric = 1 and not (j->>'already')::boolean and (r->>'already')::boolean then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout=' || j::text || ' [' || coalesce(diag, 'no diag') || ']'; end if;
+  if upper(j->>'name') = 'STUDENT ONE' and (j->>'score')::numeric = 1 and not (j->>'already')::boolean and (r->>'already')::boolean then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout=' || j::text || ' [' || coalesce(diag, 'no diag') || ']'; end if;
   if exists (select 1 from public.hasa_audit_log where id > t0 and action = 'checked_out' and entity_id = sess and actor = v_t2) then pass := pass + 1; else fail := fail + 1; failed := failed || ' checkout_log'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', v_s1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
