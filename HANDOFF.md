@@ -359,3 +359,8 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - `.page-enter` (app/template.tsx) now uses fill-mode `backwards`: with `both`, the finished animation kept a transform and trapped the
   fixed-position drawer inside the page.
 - Lesson loading shows a skeleton; the end of a lesson shows Previous/Next cards (or "All caught up → Back to the course").
+
+## Sign-in redesign (2026-12-14)
+- Earl: "i dont like how the sign in page looks". `components/AuthShell.tsx` is now one rounded card: form left (Hasa mark, "Welcome back",
+  a large Continue with Google button, older-login link), and on screens over 820 px a light teal panel right showing a sample week
+  outline with ticks and a Show answer card (decorative, aria-hidden). The dark plaid panel is gone. Phones show only the form.

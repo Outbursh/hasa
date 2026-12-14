@@ -41,7 +41,8 @@ function LoginForm() {
   return (
     <AuthShell>
     <div className="card auth-card">
-      <h1>Sign in</h1>
+      <h1>Welcome back</h1>
+      <p className="muted">Sign in to see this week&apos;s lessons and quizzes.</p>
       <GoogleSignIn next={next} divider={false} />
       <details className="older-login" open={preview || undefined}>
         <summary>Sign in with email and password (older accounts)</summary>
@@ -67,9 +68,10 @@ function LoginForm() {
         <Link href="/forgot">Forgot password?</Link>
       </div>
       </details>
-      <div className="spread mt small">
+      <p className="small mt muted">
+        First time here?{" "}
         <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>
-      </div>
+      </p>
     </div>
     </AuthShell>
   );
