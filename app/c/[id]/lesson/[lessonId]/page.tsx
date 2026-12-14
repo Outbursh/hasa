@@ -3,18 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { RequireAuth, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { markLessonSeen } from "@/components/WelcomeChecklist";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
 import LessonPractice from "@/components/LessonPractice";
-import type { Course, Lesson, Quiz, Week } from "@/lib/types";
-import { quizWeek, weekItems } from "@/lib/weekItems";
-
-/** Previous/next stop in the course: a lesson, or a quiz where the teacher placed it in the week. */
-type Nav = { href: string; title: string } | null;
-type LessonNav = Pick<Lesson, "id" | "title" | "week_id" | "position" | "published">;
-type QuizNav = Pick<Quiz, "id" | "title" | "week_id" | "position" | "published" | "created_at" | "start_lesson_id" | "end_lesson_id">;
+import { neighbours, useOutline } from "@/components/LessonSidebar";
+import type { Course, Lesson, Week } from "@/lib/types";
 
 function LessonPage() {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -23,8 +18,6 @@ function LessonPage() {
   const [week, setWeek] = useState<Week | null>(null);
   const [course, setCourse] = useState<Course | null>(null);
   const [isTeacher, setIsTeacher] = useState(false);
-  const [prev, setPrev] = useState<Nav>(null);
-  const [next, setNext] = useState<Nav>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,33 +39,9 @@ function LessonPage() {
       const teacher = t.data === true;
       setIsTeacher(teacher);
       if (les) {
-        // Order across the course: by week number, then the week's list (lessons and placed quizzes).
-        // Students only get published lessons and quizzes (RLS); teachers see drafts too.
-        const [w, all, qz] = await Promise.all([
-          sb.from("hasa_weeks").select("*").eq("course_id", id).order("number"),
-          sb.from("hasa_lessons").select("id, title, week_id, position, published").eq("course_id", id),
-          sb.from("hasa_quizzes").select("id, title, week_id, position, published, created_at, start_lesson_id, end_lesson_id").eq("course_id", id),
-        ]);
+        const w = await sb.from("hasa_weeks").select("*").eq("id", les.week_id).maybeSingle();
         if (!active) return;
-        const weeks = ((w.data ?? []) as Week[]).filter((x) => teacher || x.published);
-        setWeek(((w.data ?? []) as Week[]).find((x) => x.id === les.week_id) ?? null);
-        const ls = ((all.data ?? []) as LessonNav[]).filter((x) => teacher || x.published);
-        const qs = qz.error
-          ? []
-          : ((qz.data ?? []) as QuizNav[]).filter((x) => teacher || x.published).map((x) => ({ ...x, week_id: quizWeek(x, ls, weeks) }));
-        const seq: Nav[] = weeks.flatMap((wk) =>
-          weekItems(
-            ls.filter((x) => x.week_id === wk.id),
-            qs.filter((x) => x.week_id === wk.id),
-          ).map((x) =>
-            x.kind === "lesson"
-              ? { href: `/c/${id}/lesson/${x.item.id}`, title: x.item.title }
-              : { href: teacher ? `/c/${id}/quizzes/${x.item.id}` : `/c/${id}/quiz/${x.item.id}`, title: `Quiz: ${x.item.title}` },
-          ),
-        );
-        const i = seq.findIndex((x) => x?.href === `/c/${id}/lesson/${les.id}`);
-        setPrev(i > 0 ? seq[i - 1] : null);
-        setNext(i >= 0 && i < seq.length - 1 ? seq[i + 1] : null);
+        setWeek((w.data as Week | null) ?? null);
       }
       setLoading(false);
     })();
@@ -85,7 +54,20 @@ function LessonPage() {
     if (lesson && profile) markLessonSeen(profile.id);
   }, [lesson, profile]);
 
-  if (loading) return <div className="center-note">Loading lesson…</div>;
+  const outline = useOutline();
+  const { prev, next } = neighbours(outline, lessonId);
+
+  if (loading)
+    return (
+      <div className="reading skeleton" aria-label="Loading lesson">
+        <span className="sk sk-line short" />
+        <span className="sk sk-title" />
+        <span className="sk sk-line" />
+        <span className="sk sk-line" />
+        <span className="sk sk-line mid" />
+        <span className="sk sk-block" />
+      </div>
+    );
   if (!lesson)
     return (
       <div className="narrow card">
@@ -100,9 +82,15 @@ function LessonPage() {
   return (
     <article className="reading">
       <div className="spread">
-        <Link href={`/c/${id}`} className="small">
-          ← {course?.code ?? "Course"}
-        </Link>
+        <nav className="crumbs small" aria-label="Breadcrumb">
+          <Link href={`/c/${id}`}>{course?.code ?? "Course"}</Link>
+          {week && (
+            <>
+              <span aria-hidden>›</span>
+              <span>Week {week.number}</span>
+            </>
+          )}
+        </nav>
         {isTeacher && (
           <div className="row">
             {!lesson.published && <span className="pill warn">Draft — students can&apos;t see this</span>}
@@ -122,17 +110,24 @@ function LessonPage() {
       <h1 style={{ marginTop: ".3rem" }}>{lesson.title}</h1>
       <LessonBlocks blocks={lesson.blocks} grading={course?.grading} />
       <LessonPractice lessonId={lesson.id} />
-      <nav className="spread mt-lg" style={{ borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
+      <nav className="lesson-pager" aria-label="Previous and next">
         {prev ? (
-          <Link href={prev.href} className="small">
-            ← {prev.title}
+          <Link href={prev.href} className="pager-card prev">
+            <small>← Previous{prev.kind === "quiz" ? " · Quiz" : ""}</small>
+            <span>{prev.title}</span>
           </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <Link href={next.href} className="small">
-            {next.title} →
+          <Link href={next.href} className="pager-card next">
+            <small>{next.kind === "quiz" ? "Next · Quiz" : "Next"} →</small>
+            <span>{next.title}</span>
+          </Link>
+        ) : outline.ready ? (
+          <Link href={`/c/${id}`} className="pager-card next done">
+            <small>All caught up</small>
+            <span>Back to the course</span>
           </Link>
         ) : (
           <span />
@@ -143,9 +138,6 @@ function LessonPage() {
 }
 
 export default function Page() {
-  return (
-    <RequireAuth>
-      <LessonPage />
-    </RequireAuth>
-  );
+  // Sign-in is checked by the lesson layout.
+  return <LessonPage />;
 }
