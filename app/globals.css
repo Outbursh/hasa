@@ -346,7 +346,7 @@ table.history td { vertical-align: top; padding: .45rem .5rem; border-bottom: 1p
 
 /* Page change: content glides in under a fixed header (app/template.tsx) */
 @keyframes page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.page-enter { animation: page-enter .28s cubic-bezier(.2, .7, .2, 1) both; }
+.page-enter { animation: page-enter .28s cubic-bezier(.2, .7, .2, 1) backwards; } /* not "both": a finished animation that still holds a transform would trap the lesson drawer (position: fixed) inside the page */
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
 
 /* Course covers (components/CourseCover.tsx) */
@@ -363,3 +363,94 @@ table.history td { vertical-align: top; padding: .45rem .5rem; border-bottom: 1p
 .course-card { display: block; padding-top: .7rem; }
 .course-card .course-cover { margin-bottom: .7rem; }
 @media (max-width: 560px) { .course-cover.banner { aspect-ratio: 3 / 1; } }
+
+/* Lesson layout: outline on the left (sticky), reading column on the right. Phones: the outline is a drawer. */
+.lesson-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 2.2rem; align-items: start; }
+.lesson-main { min-width: 0; }
+.lesson-main .reading { margin: 0; }
+.lesson-side { position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem .6rem .8rem; scrollbar-width: thin; }
+.ls-head { display: flex; align-items: flex-start; gap: .4rem; padding: 0 .4rem .7rem; border-bottom: 1px solid var(--line); }
+.ls-course { flex: 1; text-decoration: none; color: var(--ink); display: grid; gap: .1rem; }
+.ls-course:hover .ls-title { color: var(--teal); }
+.ls-code { font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.ls-title { font-family: var(--display); font-weight: 700; font-size: 1.02rem; line-height: 1.2; transition: color .15s; }
+.ls-close { display: none; border: 0; background: none; font-size: 1.6rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 .2rem; }
+.ls-progress { padding: .7rem .4rem .3rem; }
+.ls-bar { height: 6px; border-radius: 99px; background: #ece3d2; overflow: hidden; }
+.ls-bar span { display: block; height: 100%; background: var(--teal); border-radius: inherit; transition: width .5s cubic-bezier(.2, .7, .2, 1); }
+.ls-count { font-size: .78rem; color: var(--muted); margin-top: .3rem; }
+.ls-weeks { margin-top: .3rem; }
+.ls-week + .ls-week { border-top: 1px dashed var(--line); }
+.ls-week-head { width: 100%; display: flex; align-items: center; gap: .45rem; padding: .6rem .4rem; background: none; border: 0; cursor: pointer;
+  text-align: left; font: inherit; color: var(--ink); border-radius: 8px; }
+.ls-week-head:hover { background: #f4ecdd; }
+.ls-chev { align-self: flex-start; margin-top: .2rem; font-size: .75rem; color: var(--muted); transition: transform .2s; }
+.ls-week-head[aria-expanded="true"] .ls-chev { transform: rotate(90deg); }
+.ls-week-name { flex: 1; font-weight: 700; font-size: .9rem; display: grid; }
+.ls-week-name small { font-weight: 400; color: var(--muted); font-size: .78rem; line-height: 1.3; }
+.ls-week.here .ls-week-name { color: var(--accent-ink); }
+.ls-week-count { font-size: .72rem; color: var(--muted); background: #f1e9da; border-radius: 99px; padding: .05rem .45rem; }
+.ls-week-count.all { background: var(--teal-soft); color: var(--teal); }
+.ls-items { list-style: none; margin: 0 0 .5rem; padding: 0; animation: ls-open .22s ease-out; }
+@keyframes ls-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ls-item { display: flex; gap: .55rem; align-items: flex-start; padding: .42rem .5rem .42rem .55rem; border-radius: 8px; text-decoration: none;
+  color: var(--ink); font-size: .9rem; line-height: 1.3; border-left: 3px solid transparent; transition: background .15s, border-color .15s; }
+.ls-item:hover { background: #f4ecdd; }
+.ls-item.current { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
+.ls-mark { flex: none; width: 18px; height: 18px; margin-top: .05rem; border-radius: 50%; border: 1.5px solid #cdbfa6; display: grid; place-items: center;
+  font-size: .68rem; font-weight: 700; color: #fff; }
+.ls-mark.seen { background: var(--teal); border-color: var(--teal); }
+.ls-item.quiz .ls-mark { border-radius: 5px; border-color: var(--accent); color: var(--accent-ink); background: #fbeee4; }
+.ls-item.current .ls-mark:not(.seen) { border-color: var(--teal); }
+.ls-name { display: grid; }
+.ls-name small { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
+.ls-draft { font-style: normal; font-size: .72rem; color: var(--warn); font-weight: 400; }
+.ls-empty { font-size: .82rem; color: var(--muted); padding: .2rem .6rem .5rem 2.1rem; }
+.ls-loading { display: grid; gap: .5rem; padding: .7rem .4rem; }
+.ls-loading span { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #efe6d5 25%, #f7f1e6 50%, #efe6d5 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
+.ls-loading span:nth-child(2n) { width: 70%; }
+.ls-toggle { display: none; }
+.ls-scrim { display: none; }
+
+/* Breadcrumb and the previous/next cards at the end of a lesson */
+.crumbs { display: flex; gap: .45rem; align-items: center; color: var(--muted); }
+.crumbs a { text-decoration: none; font-weight: 700; }
+.lesson-pager { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.pager-card { display: grid; gap: .15rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none;
+  color: var(--ink); transition: border-color .15s, transform .15s, box-shadow .15s; }
+.pager-card:hover { border-color: var(--teal); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(31, 28, 23, .07); }
+.pager-card small { color: var(--muted); font-size: .78rem; }
+.pager-card span { font-weight: 700; line-height: 1.3; }
+.pager-card.next { text-align: right; }
+.pager-card.next.done { border-style: dashed; }
+
+/* Skeleton while a lesson loads (instead of a "Loading…" line) */
+.skeleton { display: grid; gap: .8rem; padding-top: .3rem; }
+.sk { display: block; border-radius: 8px; background: linear-gradient(90deg, #ebe2d0 25%, #f6f0e4 50%, #ebe2d0 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
+.sk-line { height: 14px; }
+.sk-line.short { width: 30%; }
+.sk-line.mid { width: 70%; }
+.sk-title { height: 38px; width: 75%; margin-bottom: .6rem; }
+.sk-block { height: 160px; margin-top: .6rem; }
+@keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (max-width: 900px) {
+  .lesson-layout { display: block; }
+  .lesson-side { position: fixed; z-index: 40; top: 0; left: 0; bottom: 0; width: min(340px, 86vw); max-height: none; border-radius: 0 16px 16px 0;
+    border-left: 0; padding-top: 1rem; transform: translateX(-104%); transition: transform .28s cubic-bezier(.2, .7, .2, 1); box-shadow: 0 0 0 transparent; }
+  .lesson-side.open { transform: none; box-shadow: 12px 0 40px rgba(31, 28, 23, .18); }
+  .ls-close { display: block; }
+  .ls-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(31, 28, 23, .35); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .ls-scrim.show { opacity: 1; pointer-events: auto; }
+  .ls-toggle { display: inline-flex; align-items: center; gap: .5rem; position: sticky; top: 60px; z-index: 15; margin-bottom: 1rem; padding: .45rem .85rem;
+    border: 1px solid var(--line); border-radius: 99px; background: var(--card); font: inherit; font-weight: 700; font-size: .9rem; color: var(--ink);
+    box-shadow: 0 2px 8px rgba(31, 28, 23, .06); cursor: pointer; }
+  .ls-toggle small { font-weight: 400; color: var(--muted); }
+  .ls-toggle small::before { content: "·"; margin-right: .4rem; }
+  .lesson-pager { grid-template-columns: 1fr; }
+}
+body.no-scroll { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .lesson-side, .ls-scrim, .ls-items, .pager-card, .ls-bar span, .sk, .ls-loading span { transition: none; animation: none; }
+}

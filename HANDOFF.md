@@ -348,3 +348,14 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   without a picture: a banig-pattern cover in one of 6 colours picked from the course code, with the code on it.
 - `lib/image.ts` shrinkImage(): JPEG/PNG/WebP over 1600 px or 1.5 MB are re-encoded as JPEG in the browser; also used by the lesson
   editor's image upload, so phone photos no longer hit the 5 MB limit.
+- 0016 applied to production 2026-12-14 (after Earl's "add the course picture field"); md5 of the applied statement matches the file.
+
+## Lesson sidebar (2026-12-14)
+- Earl: "i need a sidebar when im already on the lesson to show the list of lessons". `app/c/[id]/lesson/layout.tsx` loads the course
+  outline once (weeks → lessons and placed quizzes, same order as the course page via `lib/weekItems`) and keeps it while moving between
+  lessons, so the list doesn't reload or lose its scroll. `components/LessonSidebar.tsx` draws it: sticky on desktop, a drawer on phones
+  (≤900 px, "☰ Lessons" button, closes on tap/Escape/scrim). The lesson page now takes prev/next from the same outline (`neighbours()`).
+- Ticks and "x of y lessons opened" are per browser only (localStorage `hasa.opened.<uid>.<course>`), not a grade or a record.
+- `.page-enter` (app/template.tsx) now uses fill-mode `backwards`: with `both`, the finished animation kept a transform and trapped the
+  fixed-position drawer inside the page.
+- Lesson loading shows a skeleton; the end of a lesson shows Previous/Next cards (or "All caught up → Back to the course").
