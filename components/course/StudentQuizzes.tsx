@@ -21,6 +21,8 @@ export interface QuizListItem {
   last_session: string | null;
   best: number | null;
   total: number | null;
+  /** written answers still being checked (migration 0017) */
+  written_pending?: number;
 }
 
 export function quizStatus(q: QuizListItem): { label: string; tone: "on" | "warn" | "" } {
@@ -47,6 +49,7 @@ export function QuizRow({ courseId, q }: { courseId: string; q: QuizListItem }) 
             Best: <strong>{q.best}</strong>/{q.total}
           </span>
         )}
+        {!!q.written_pending && <span className="pill" title="Written answers are checked overnight; your teacher confirms the score">Being checked</span>}
         <span className={`pill ${st.tone}`}>{st.label}</span>
       </div>
     </div>
@@ -91,6 +94,7 @@ export default function StudentQuizzes({ courseId, except }: { courseId: string;
                   Best: <strong>{q.best}</strong>/{q.total}
                 </span>
               )}
+              {!!q.written_pending && <span className="pill" title="Written answers are checked overnight; your teacher confirms the score">Being checked</span>}
               <span className={`pill ${st.tone}`}>{st.label}</span>
             </div>
           </div>

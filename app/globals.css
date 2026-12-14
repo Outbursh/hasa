@@ -478,3 +478,31 @@ body.no-scroll { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .lesson-side, .ls-scrim, .ls-items, .pager-card, .ls-bar span, .sk, .ls-loading span { transition: none; animation: none; }
 }
+
+/* Written answers: typing box in the quiz, the student's review, and the teacher's "to confirm" cards (components/WrittenMarks.tsx) */
+.written-answer { width: 100%; min-height: 11rem; resize: vertical; font: inherit; line-height: 1.5; padding: .7rem .8rem; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; }
+.written-answer:focus { outline: 2px solid var(--teal); outline-offset: 1px; border-color: var(--teal); }
+.written-key { margin: .2rem 0 .4rem; display: grid; gap: .25rem; }
+.written-review { margin-top: .3rem; }
+.written-mine { white-space: pre-wrap; background: #faf6ee; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; }
+.written-marks { margin-bottom: 1.2rem; border-color: var(--teal); }
+.wm-list { display: grid; gap: .8rem; margin-top: .9rem; }
+.wm-empty { margin: .7rem 0 0; }
+.wm-card { border: 1px solid var(--line); border-radius: 12px; padding: .85rem 1rem; background: #fffdf8; transition: opacity .25s, transform .25s; }
+.wm-card.leaving { opacity: 0; transform: translateX(16px); }
+.wm-head { display: flex; justify-content: space-between; gap: .6rem; align-items: flex-start; flex-wrap: wrap; }
+.wm-prompt { color: var(--muted); margin: .35rem 0 .3rem; }
+.wm-prompt p { margin: 0; }
+.wm-answer { white-space: pre-wrap; background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: 8px; padding: .55rem .75rem; }
+.wm-key { margin: .45rem 0 0; }
+.wm-key summary { cursor: pointer; color: var(--teal); font-weight: 700; }
+.wm-key p { margin: .3rem 0 0; }
+.wm-suggest { margin-top: .6rem; background: var(--teal-soft); border-radius: 10px; padding: .55rem .75rem; }
+.wm-suggest p { margin: .2rem 0 0; font-size: .92rem; }
+.wm-suggest-head { display: flex; justify-content: space-between; align-items: center; }
+.wm-ai { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
+.wm-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .7rem; }
+.wm-points { display: flex; align-items: center; gap: .35rem; margin: 0; }
+.wm-points input { width: 5rem; }
+.wm-note { flex: 1 1 220px; }

@@ -52,10 +52,11 @@ export interface Question {
   id: string;
   course_id: string;
   lesson_id: string | null;
-  kind: "mc" | "numeric";
+  kind: "mc" | "numeric" | "written";
   prompt: string;
   choices: string[];
-  correct: { index?: number; value?: number; tol?: number; tol_type?: "pct" | "abs"; unit?: string };
+  /** mc: index; numeric: value/tol/unit; written: model answer and rubric (checked overnight, confirmed by the teacher) */
+  correct: { index?: number; value?: number; tol?: number; tol_type?: "pct" | "abs"; unit?: string; model?: string; rubric?: string };
   explanation: string | null;
   points: number;
   seconds: number | null;
