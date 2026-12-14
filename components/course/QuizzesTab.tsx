@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
 import { loadOrderedLessons, lessonLabel } from "@/lib/lessons";
 import { confirmDialog } from "@/lib/dialog";
-import type { Course, OrderedLesson, Quiz } from "@/lib/types";
+import type { Course, OrderedLesson, Quiz, Week } from "@/lib/types";
 
 type Form = {
   id?: string;
@@ -23,6 +23,10 @@ type Form = {
   trap_enabled: boolean;
   opens_at: string;
   closes_at: string;
+  /** "auto" = the week of the last lesson (set by the database); otherwise a week id */
+  week_id: string;
+  /** only send week_id when the teacher touched the picker, so a range change can still move an automatic quiz */
+  week_changed: boolean;
 };
 
 // <input type="datetime-local"> works in local time without a zone.
@@ -50,6 +54,8 @@ const toForm = (q: Quiz): Form => ({
   trap_enabled: q.trap_enabled,
   opens_at: toLocalInput(q.opens_at),
   closes_at: toLocalInput(q.closes_at),
+  week_id: q.week_id ?? "auto",
+  week_changed: false,
 });
 
 function rangeOf(lessons: OrderedLesson[], a: string, b: string): OrderedLesson[] {
@@ -74,6 +80,7 @@ function formProblem(f: Form): string | null {
 
 export default function QuizzesTab({ course }: { course: Course }) {
   const [lessons, setLessons] = useState<OrderedLesson[]>([]);
+  const [weeks, setWeeks] = useState<Pick<Week, "id" | "number" | "title">[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [activeByLesson, setActiveByLesson] = useState<Map<string, number>>(new Map());
   const [sessionsByQuiz, setSessionsByQuiz] = useState<Map<string, number>>(new Map());
@@ -88,11 +95,13 @@ export default function QuizzesTab({ course }: { course: Course }) {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [{ lessons: ls, error: e1 }, qz, qs] = await Promise.all([
+    const [{ lessons: ls, error: e1 }, qz, qs, wk] = await Promise.all([
       loadOrderedLessons(course.id),
       sb.from("hasa_quizzes").select("*").eq("course_id", course.id).order("created_at"),
       sb.from("hasa_questions").select("lesson_id").eq("course_id", course.id).eq("active", true),
+      sb.from("hasa_weeks").select("id, number, title").eq("course_id", course.id).order("number"),
     ]);
+    setWeeks((wk.data ?? []) as Pick<Week, "id" | "number" | "title">[]);
     const err = e1 || qz.error || qs.error;
     setError(err ? friendlyError(err) : null);
     setLessons(ls);
@@ -133,6 +142,8 @@ export default function QuizzesTab({ course }: { course: Course }) {
       trap_enabled: true,
       opens_at: "",
       closes_at: "",
+      week_id: "auto",
+      week_changed: false,
     });
   }
 
@@ -157,6 +168,8 @@ export default function QuizzesTab({ course }: { course: Course }) {
       trap_enabled: form.trap_enabled,
       opens_at: fromLocalInput(form.opens_at),
       closes_at: fromLocalInput(form.closes_at),
+      // a newly chosen week puts the quiz at the end of that week; "auto" hands it back to the database (week of the last lesson)
+      ...(form.week_changed ? { week_id: form.week_id === "auto" ? null : form.week_id, position: null } : {}),
     };
     const sb = supabase();
     const res = form.id ? await sb.from("hasa_quizzes").update(row).eq("id", form.id) : await sb.from("hasa_quizzes").insert({ ...row, course_id: course.id });
@@ -276,6 +289,21 @@ export default function QuizzesTab({ course }: { course: Course }) {
               </ul>
             )}
           </div>
+          <div className="field" style={{ maxWidth: 420 }}>
+            <label>Show in week</label>
+            <select value={form.week_id} onChange={(e) => setForm((f) => (f ? { ...f, week_id: e.target.value, week_changed: true } : f))}>
+              <option value="auto">The week of its last lesson (automatic)</option>
+              {weeks.map((w) => (
+                <option key={w.id} value={w.id}>
+                  Week {w.number}
+                  {w.title ? ` · ${w.title}` : ""}
+                </option>
+              ))}
+            </select>
+            <div className="hint">
+              Students find the quiz in this week&apos;s list, after its lessons. Move it up or down among the lessons in Weeks &amp; lessons. Changing the lessons it covers moves it to the week of the new last lesson, unless you also pick a week here.
+            </div>
+          </div>
           <div className="row" style={{ alignItems: "flex-start" }}>
             <div className="field" style={{ width: 120 }}>
               <label>Items</label>
@@ -342,6 +370,7 @@ export default function QuizzesTab({ course }: { course: Course }) {
                 <h3 style={{ margin: 0 }}>{q.title}</h3>
                 <div className="small muted">
                   {lessonTitle(q.start_lesson_id)} → {lessonTitle(q.end_lesson_id)}
+                  {q.week_id && weeks.some((w) => w.id === q.week_id) && ` · shown in Week ${weeks.find((w) => w.id === q.week_id)!.number}`}
                 </div>
               </div>
               <div className="row">

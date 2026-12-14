@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
+import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
 
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
@@ -16,7 +17,8 @@ export default function ForgotPage() {
     setBusy(true);
     setError(null);
     const { error: err } = await supabase().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/reset`,
+      // a preview copy isn't on Supabase's allowed list (the link would open Chainage), so reset on the live site
+      redirectTo: `${isUnlistedPreview() ? LIVE_ORIGIN : window.location.origin}/reset`,
     });
     setBusy(false);
     if (err) setError(friendlyError(err));

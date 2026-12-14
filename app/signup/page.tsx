@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, friendlyError, safeNext } from "@/lib/supabase";
+import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 import GoogleSignIn from "@/components/GoogleSignIn";
@@ -76,7 +77,7 @@ function SignupForm() {
       options: {
         // app: "hasa" keeps this account out of Chainage's own student list.
         data: { app: "hasa", first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}` },
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${isUnlistedPreview() ? LIVE_ORIGIN : window.location.origin}/login`,
       },
     });
     if (err || !data.session || !willCapture) holdRedirect.current = false;

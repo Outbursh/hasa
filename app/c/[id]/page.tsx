@@ -67,6 +67,12 @@ function CoursePage() {
     load();
   }, [load]);
 
+  // follow ?tab= when a link inside a tab switches tabs (e.g. a quiz's Settings link in Weeks & lessons)
+  useEffect(() => {
+    const t = params.get("tab") as Tab | null;
+    if (t && TABS.some((x) => x.id === t)) setTab(t);
+  }, [params]);
+
   function choose(t: Tab) {
     setTab(t);
     router.replace(`/c/${id}?tab=${t}`, { scroll: false });

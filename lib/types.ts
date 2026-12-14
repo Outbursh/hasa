@@ -82,6 +82,10 @@ export interface Quiz {
   published: boolean;
   opens_at: string | null;
   closes_at: string | null;
+  /** Week whose list shows the quiz (set automatically to the week of its last lesson). */
+  week_id: string | null;
+  /** Place among that week's lessons (same numbers as lesson positions); null = after all of them. */
+  position: number | null;
   created_at: string;
 }
 

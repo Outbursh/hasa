@@ -8,9 +8,13 @@ import { markLessonSeen } from "@/components/WelcomeChecklist";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
 import LessonPractice from "@/components/LessonPractice";
-import type { Course, Lesson, Week } from "@/lib/types";
+import type { Course, Lesson, Quiz, Week } from "@/lib/types";
+import { quizWeek, weekItems } from "@/lib/weekItems";
 
-type Nav = { id: string; title: string } | null;
+/** Previous/next stop in the course: a lesson, or a quiz where the teacher placed it in the week. */
+type Nav = { href: string; title: string } | null;
+type LessonNav = Pick<Lesson, "id" | "title" | "week_id" | "position" | "published">;
+type QuizNav = Pick<Quiz, "id" | "title" | "week_id" | "position" | "published" | "created_at" | "start_lesson_id" | "end_lesson_id">;
 
 function LessonPage() {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -42,21 +46,33 @@ function LessonPage() {
       const teacher = t.data === true;
       setIsTeacher(teacher);
       if (les) {
-        // Order across the course: by week number, then lesson position. Students only get published ones (RLS).
-        const [w, all] = await Promise.all([
+        // Order across the course: by week number, then the week's list (lessons and placed quizzes).
+        // Students only get published lessons and quizzes (RLS); teachers see drafts too.
+        const [w, all, qz] = await Promise.all([
           sb.from("hasa_weeks").select("*").eq("course_id", id).order("number"),
           sb.from("hasa_lessons").select("id, title, week_id, position, published").eq("course_id", id),
+          sb.from("hasa_quizzes").select("id, title, week_id, position, published, created_at, start_lesson_id, end_lesson_id").eq("course_id", id),
         ]);
         if (!active) return;
-        const weeks = (w.data ?? []) as Week[];
-        setWeek(weeks.find((x) => x.id === les.week_id) ?? null);
-        const wOrder = new Map(weeks.filter((x) => teacher || x.published).map((x, i) => [x.id, i]));
-        const seq = ((all.data ?? []) as Pick<Lesson, "id" | "title" | "week_id" | "position" | "published">[])
-          .filter((x) => wOrder.has(x.week_id) && (teacher || x.published))
-          .sort((a, b) => wOrder.get(a.week_id)! - wOrder.get(b.week_id)! || a.position - b.position);
-        const i = seq.findIndex((x) => x.id === les.id);
-        setPrev(i > 0 ? { id: seq[i - 1].id, title: seq[i - 1].title } : null);
-        setNext(i >= 0 && i < seq.length - 1 ? { id: seq[i + 1].id, title: seq[i + 1].title } : null);
+        const weeks = ((w.data ?? []) as Week[]).filter((x) => teacher || x.published);
+        setWeek(((w.data ?? []) as Week[]).find((x) => x.id === les.week_id) ?? null);
+        const ls = ((all.data ?? []) as LessonNav[]).filter((x) => teacher || x.published);
+        const qs = qz.error
+          ? []
+          : ((qz.data ?? []) as QuizNav[]).filter((x) => teacher || x.published).map((x) => ({ ...x, week_id: quizWeek(x, ls, weeks) }));
+        const seq: Nav[] = weeks.flatMap((wk) =>
+          weekItems(
+            ls.filter((x) => x.week_id === wk.id),
+            qs.filter((x) => x.week_id === wk.id),
+          ).map((x) =>
+            x.kind === "lesson"
+              ? { href: `/c/${id}/lesson/${x.item.id}`, title: x.item.title }
+              : { href: teacher ? `/c/${id}/quizzes/${x.item.id}` : `/c/${id}/quiz/${x.item.id}`, title: `Quiz: ${x.item.title}` },
+          ),
+        );
+        const i = seq.findIndex((x) => x?.href === `/c/${id}/lesson/${les.id}`);
+        setPrev(i > 0 ? seq[i - 1] : null);
+        setNext(i >= 0 && i < seq.length - 1 ? seq[i + 1] : null);
       }
       setLoading(false);
     })();
@@ -105,17 +121,17 @@ function LessonPage() {
       )}
       <h1 style={{ marginTop: ".3rem" }}>{lesson.title}</h1>
       <LessonBlocks blocks={lesson.blocks} grading={course?.grading} />
-      <LessonPractice courseId={id} lessonId={lesson.id} />
+      <LessonPractice lessonId={lesson.id} />
       <nav className="spread mt-lg" style={{ borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
         {prev ? (
-          <Link href={`/c/${id}/lesson/${prev.id}`} className="small">
+          <Link href={prev.href} className="small">
             ← {prev.title}
           </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <Link href={`/c/${id}/lesson/${next.id}`} className="small">
+          <Link href={next.href} className="small">
             {next.title} →
           </Link>
         ) : (
