@@ -218,10 +218,12 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - End of every lesson (`components/LessonPractice.tsx`): "Check yourself" = the lesson's questions marked **Practice**
   (ungraded, answer + explanation after a try, nothing stored), then "Quiz on this lesson" = published quizzes whose range
   includes the lesson. Renders nothing until migration 0012 is applied (RPC errors are ignored).
-- Migration `supabase/migrations/0012_hasa_lesson_practice.sql` (**NOT applied; needs Earl's go**): `hasa_questions.practice`,
+- Migration `supabase/migrations/0012_hasa_lesson_practice.sql` — **APPLIED 2026-12-14 ~10:05 PHT as `hasa_0012_lesson_practice`
+  (Earl: "do it yourself")**. Before applying: no open Chainage or Hasa quiz sessions (last Chainage start Nov 28); live dry run
+  17/0, rolled back, nothing left. After: stored statement md5 = file md5; advisor shows only the 3 intended RPCs. `hasa_questions.practice`,
   `hasa_lesson_practice`, `hasa_practice_check`, `hasa_lesson_quizzes`, internal `hasa_can_read_lesson` (= lesson RLS rule).
   Held questions are left out of practice. Dry run `supabase/tests/0012_lesson_practice_dryrun.sql`: 17/0 on a local Postgres 16
-  copy of 0001–0010 (stubbed auth/storage), also with 0011 before or after it. Not yet run against live.
+  copy of 0001–0010 (stubbed auth/storage), also with 0011 before or after it. Live dry run 17/0 before applying.
 - Question bank: "Practice" checkbox + pill, shown and saved only once the column exists. Warning when a question is both Practice and
   Active (students could learn a graded item). Decision for Earl: keep practice and graded questions separate, or allow overlap.
 - ME 322L Week 1 answers: `scripts/me322l_week1_content.py` now writes reveal blocks; for the live lesson run
