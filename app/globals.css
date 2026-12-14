@@ -343,3 +343,8 @@ table.history td { vertical-align: top; padding: .45rem .5rem; border-bottom: 1p
   .auth-panel { order: 2; padding: 1.4rem 1.3rem; }
   .auth-logo { height: 32px; margin-bottom: 1rem; }
 }
+
+/* Page change: content glides in under a fixed header (app/template.tsx) */
+@keyframes page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page-enter { animation: page-enter .28s cubic-bezier(.2, .7, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
