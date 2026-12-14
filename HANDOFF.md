@@ -207,7 +207,28 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 
 ## Lesson blocks
 `heading` (level 2|3) | `text` (Markdown + `$math$`) | `equation` (LaTeX, display) | `image` (url, alt, caption) |
-`callout` (note | tip | warning, Markdown) | `divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
+`callout` (note | tip | warning, Markdown) | `reveal` (label + Markdown, folded until the student taps it: Test Yourself answers) |
+`divider` | `grading` (renders the course's grading scheme). Markdown is rendered without raw HTML. Types in `lib/types.ts`.
+
+## Lesson practice + hidden answers (branch `lesson-practice-reveal`, 2026-12-14)
+- Earl: quizzes should be reachable at the bottom of each lesson, and Test Yourself answers hidden until the student wants them.
+  He chose: both a practice check and a link to graded quizzes; a new reveal block; delivered as a PR.
+- `reveal` block (editor "+ Hidden answer"; AI format `> ANSWER 1: …` / `> SOLUTION:` / `> SAGOT:`; the AI prompt asks for it).
+  Parser tests 54/0.
+- End of every lesson (`components/LessonPractice.tsx`): "Check yourself" = the lesson's questions marked **Practice**
+  (ungraded, answer + explanation after a try, nothing stored), then "Quiz on this lesson" = published quizzes whose range
+  includes the lesson. Renders nothing until migration 0012 is applied (RPC errors are ignored).
+- Migration `supabase/migrations/0012_hasa_lesson_practice.sql` — **APPLIED 2026-12-14 ~10:05 PHT as `hasa_0012_lesson_practice`
+  (Earl: "do it yourself")**. Before applying: no open Chainage or Hasa quiz sessions (last Chainage start Nov 28); live dry run
+  17/0, rolled back, nothing left. After: stored statement md5 = file md5; advisor shows only the 3 intended RPCs. `hasa_questions.practice`,
+  `hasa_lesson_practice`, `hasa_practice_check`, `hasa_lesson_quizzes`, internal `hasa_can_read_lesson` (= lesson RLS rule).
+  Held questions are left out of practice. Dry run `supabase/tests/0012_lesson_practice_dryrun.sql`: 17/0 on a local Postgres 16
+  copy of 0001–0010 (stubbed auth/storage), also with 0011 before or after it. Live dry run 17/0 before applying.
+- Question bank: "Practice" checkbox + pill, shown and saved only once the column exists. Warning when a question is both Practice and
+  Active (students could learn a graded item). Decision for Earl: keep practice and graded questions separate, or allow overlap.
+- ME 322L Week 1 answers: `scripts/me322l_week1_content.py` now writes reveal blocks; for the live lesson run
+  `supabase/seed/me322l_week1_hidden_answers.sql` (callouts w1b101–w1b107 → "Show answer to 1…7", text unchanged) AFTER this
+  branch is deployed (older code renders nothing for a reveal block). Needs Earl's go.
 
 ## Decisions
 - Same Supabase project as Chainage (Free plan allows 2 active projects; students keep their accounts).

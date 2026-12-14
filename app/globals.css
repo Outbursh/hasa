@@ -151,6 +151,17 @@ td select { padding: .35rem .4rem; font-size: .9rem; width: auto; }
 .callout.warning { border-color: var(--warn); background: var(--warn-soft); }
 .callout-label { font-family: var(--display); font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .25rem; }
 .callout > div > :last-child { margin-bottom: 0; }
+.reveal { border: 1px solid var(--line); border-radius: 8px; margin: .6em 0; background: var(--card); }
+.reveal > summary { cursor: pointer; padding: .55rem .9rem; font-family: var(--display); font-weight: 600; color: var(--teal); list-style-position: inside; }
+.reveal > summary:hover { background: var(--teal-soft); }
+.reveal[open] > summary { border-bottom: 1px solid var(--line); }
+.reveal-body { padding: .2rem 1rem .6rem; }
+.reveal-body > :last-child { margin-bottom: 0; }
+.practice { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem; }
+.practice-item { border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; margin: .7rem 0; background: var(--card); }
+.practice-item .result { margin-top: .6rem; padding: .6rem .8rem; border-radius: 6px; }
+.practice-item .result.ok { background: var(--tip-soft); }
+.practice-item .result.no { background: var(--warn-soft); }
 
 /* Editor */
 .editor { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
@@ -248,7 +259,7 @@ table.gradebook tbody td:first-child, table.gradebook thead th:first-child { pos
 .issues.warnings { background: var(--warn-soft); color: var(--warn); }
 .issues .line { font-weight: 700; font-variant-numeric: tabular-nums; margin-right: .3rem; }
 .ok-box { border-color: var(--teal); background: var(--teal-soft); }
-details.preview { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .9rem; margin: .7rem 0; background: #fff; }
+details.preview { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .9rem; margin: .7rem 0; background: var(--card); }
 details.preview summary { cursor: pointer; font-weight: 700; }
 .q-preview { margin: .8rem 0 0 1.2rem; }
 .q-preview > li { margin-bottom: .9rem; }

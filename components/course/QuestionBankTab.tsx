@@ -22,6 +22,7 @@ type Draft = {
   points: string;
   seconds: string;
   active: boolean;
+  practice: boolean;
 };
 
 const blank = (lessonId: string): Draft => ({
@@ -38,6 +39,7 @@ const blank = (lessonId: string): Draft => ({
   points: "1",
   seconds: "",
   active: true,
+  practice: false,
 });
 
 function toDraft(q: Question): Draft {
@@ -56,6 +58,7 @@ function toDraft(q: Question): Draft {
     points: String(q.points),
     seconds: q.seconds ? String(q.seconds) : "",
     active: q.active,
+    practice: !!q.practice,
   };
 }
 
@@ -75,7 +78,20 @@ function draftProblem(d: Draft): string | null {
   return null;
 }
 
-function Editor({ draft, lessons, onCancel, onSaved }: { draft: Draft; lessons: OrderedLesson[]; onCancel: () => void; onSaved: () => void }) {
+function Editor({
+  draft,
+  lessons,
+  practiceReady,
+  onCancel,
+  onSaved,
+}: {
+  draft: Draft;
+  lessons: OrderedLesson[];
+  /** false until migration 0012 adds hasa_questions.practice: then the field is neither shown nor sent */
+  practiceReady: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
   const [d, setD] = useState<Draft>(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +122,7 @@ function Editor({ draft, lessons, onCancel, onSaved }: { draft: Draft; lessons: 
       points: Number(d.points),
       seconds: d.seconds ? Number(d.seconds) : null,
       active: d.active,
+      ...(practiceReady ? { practice: d.practice } : {}),
     };
     const sb = supabase();
     const res = d.id
@@ -202,7 +219,18 @@ function Editor({ draft, lessons, onCancel, onSaved }: { draft: Draft; lessons: 
         <label className="checkbox field">
           <input type="checkbox" checked={d.active} onChange={(e) => set("active", e.target.checked)} /> Active (used in quizzes)
         </label>
+        {practiceReady && (
+          <label className="checkbox field">
+            <input type="checkbox" checked={d.practice} onChange={(e) => set("practice", e.target.checked)} /> Practice (shown at the end of its lesson)
+          </label>
+        )}
       </div>
+      {practiceReady && d.practice && (
+        <div className="hint" style={{ marginTop: "-.3rem" }}>
+          Students can try this question at the end of the lesson and see its answer and explanation.
+          {d.active && <strong> It is also Active, so students could learn it before a graded quiz. Usually leave practice questions off Active.</strong>}
+        </div>
+      )}
       {error && <div className="notice bad">{error}</div>}
       <div className="row">
         <button className="btn btn-accent btn-small" disabled={busy}>
@@ -227,13 +255,17 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   const [flags, setFlags] = useState<Map<string, { hold: boolean; n: number }>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchBusy, setBatchBusy] = useState(false);
+  const [practiceReady, setPracticeReady] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ lessons: ls, error: e1 }, q, rv] = await Promise.all([
+    const [{ lessons: ls, error: e1 }, q, rv, pr] = await Promise.all([
       loadOrderedLessons(course.id),
       supabase().from("hasa_questions").select("*").eq("course_id", course.id).order("created_at"),
       supabase().from("hasa_reviews").select("question_id, hold").eq("course_id", course.id).not("question_id", "is", null).in("status", ["open", "teacher_replied"]),
+      // does the practice column exist yet (migration 0012)?
+      supabase().from("hasa_questions").select("practice", { count: "exact", head: true }).eq("course_id", course.id),
     ]);
+    setPracticeReady(!pr.error);
     const fm = new Map<string, { hold: boolean; n: number }>();
     for (const r of (rv.data ?? []) as { question_id: string; hold: boolean }[]) {
       const cur = fm.get(r.question_id) ?? { hold: false, n: 0 };
@@ -357,6 +389,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
         <Editor
           draft={editing}
           lessons={lessons}
+          practiceReady={practiceReady}
           onCancel={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
@@ -370,6 +403,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
             key={q.id}
             draft={editing}
             lessons={lessons}
+            practiceReady={practiceReady}
             onCancel={() => setEditing(null)}
             onSaved={async () => {
               setEditing(null);
@@ -390,6 +424,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
                     {flags.get(q.id)!.hold ? "Held: review note" : "Review note"}
                   </a>
                 )}
+                {q.practice && <span className="pill on" title="Shown at the end of its lesson as an ungraded practice question">Practice</span>}
                 <span className={`pill ${q.active ? "on" : "warn"}`}>{q.active ? "Active" : "Draft"}</span>
               </span>
             </div>

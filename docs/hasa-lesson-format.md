@@ -11,6 +11,8 @@ Parser: `lib/lessonFormat.ts`. Tests: `node scripts/test-lesson-format.ts`.
 Paragraphs in Markdown. Inline math: $A = \frac{1}{2}bh$
 $$A = W \sum y$$              (an equation on its own line; \[ … \] also works)
 > TIP: a short tip            (also NOTE:, WARNING:, REMEMBER:, EXAMPLE:; more > lines continue the box)
+> ANSWER 1: the working     a hidden answer: folded until the student taps "Show answer to 1"
+                              (also ANSWER:, SOLUTION:, SAGOT:; more > lines continue it)
 [IMAGE: what the picture shows]   becomes an empty picture block; the teacher uploads the picture
 [CHECK: what to verify]           becomes a yellow "Teacher check" box; remove it before publishing
 ---                           (a divider line)

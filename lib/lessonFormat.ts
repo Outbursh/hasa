@@ -217,15 +217,29 @@ function parseLesson(s: Section, issues: Issue[]): ParsedLesson {
       continue;
     }
     // callouts: > TIP: …, > NOTE: …, > WARNING: …  (following > lines continue the box)
+    // hidden answers: > ANSWER: …, > SOLUTION: …, > ANSWER 3: …  → a fold-out block the student opens by tapping
     m = t.match(/^>\s?(.*)$/);
     if (m) {
       flushText();
       const first = unwrap(m[1]);
+      const ans = first.match(ANSWER_LABEL);
+      if (ans) {
+        const lines = [ans[3]];
+        // a new labelled line (> ANSWER 2:, > TIP:) starts a new box
+        while (i + 1 < body.length && /^\s*>/.test(body[i + 1].text) && !startsBox(body[i + 1].text, true)) {
+          i += 1;
+          lines.push(body[i].text.trim().replace(/^>\s?/, ""));
+        }
+        const md = lines.join("\n").trim();
+        const word = /solution/i.test(ans[1]) ? "solution" : "answer";
+        if (md) blocks.push({ id: bid(), type: "reveal", label: ans[2] ? `Show ${word} to ${ans[2]}` : `Show ${word}`, md });
+        continue;
+      }
       const lab = first.match(/^(NOTE|TIP|WARNING|CAUTION|REMEMBER|EXAMPLE|IMPORTANT|DID YOU KNOW\??)\s*[:\-–]\s*(.*)$/i);
       const tone: "note" | "tip" | "warning" = !lab ? "note" : /tip/i.test(lab[1]) ? "tip" : /warning|caution|important/i.test(lab[1]) ? "warning" : "note";
       const prefix = lab && /example|remember|did you know/i.test(lab[1]) ? `**${lab[1].replace(/\?$/, "").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w/g, (c) => c.toLowerCase())}:** ` : "";
       const out = [prefix + (lab ? lab[2] : first)];
-      while (i + 1 < body.length && /^\s*>/.test(body[i + 1].text)) {
+      while (i + 1 < body.length && /^\s*>/.test(body[i + 1].text) && !startsBox(body[i + 1].text, false)) {
         i += 1;
         out.push(body[i].text.trim().replace(/^>\s?/, ""));
       }
@@ -238,6 +252,16 @@ function parseLesson(s: Section, issues: Issue[]): ParsedLesson {
   flushText();
   if (!blocks.length) issues.push({ line: s.line, level: "warning", message: `Lesson "${title}" has no content. It will be imported empty.` });
   return { title, blocks, questions: [], line: s.line, checks };
+}
+
+/** "> ANSWER 3: …", "> Solution: …", "> Sagot sa 2: …" — a hidden answer box. Groups: 1 word, 2 number, 3 text. */
+const ANSWER_LABEL = /^(ANSWER|ANSWERS|SOLUTION|SOLUTIONS|SAGOT)(?:\s+(?:TO\s+|SA\s+)?(?:NO\.?\s*|#\s*)?(\d+[a-z]?))?\s*[:\-–]\s*(.*)$/i;
+const CALLOUT_LABEL = /^(NOTE|TIP|WARNING|CAUTION|REMEMBER|EXAMPLE|IMPORTANT|DID YOU KNOW\??)\s*[:\-–]/i;
+
+/** Does this "> …" line open a new box? An answer always does; another callout label also ends an answer box. */
+function startsBox(raw: string, alsoCallouts: boolean): boolean {
+  const inner = unwrap(raw.trim().replace(/^>\s?/, ""));
+  return ANSWER_LABEL.test(inner) || (alsoCallouts && CALLOUT_LABEL.test(inner));
 }
 
 function parseQuestion(s: Section, issues: Issue[]): ParsedQuestion | null {
@@ -399,6 +423,7 @@ $$<a formula on its own line, in LaTeX>$$
 > TIP: <a short tip>
 > NOTE: <a short note>
 > WARNING: <a common mistake>
+> ANSWER 1: <the answer to practice exercise 1, with the working; hidden until the student taps it>
 [IMAGE: <what the picture shows>]
 [CHECK: <something the teacher must verify>]
 
@@ -422,6 +447,7 @@ RULES FOR THE FORMAT
 - Put each lesson's questions right after that lesson.
 - Mark the one correct choice with a * at the end of its line.
 - Numeric ANSWER is a plain decimal number (write 0.333, not 1/3).
+- If a lesson ends with practice exercises ("Test Yourself"), never print their answers as plain text: put each one in its own "> ANSWER 1:" box (students tap to see it).
 - Do not use tables, HTML, or code blocks.
 
 Here is my material:

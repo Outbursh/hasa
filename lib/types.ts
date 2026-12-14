@@ -58,6 +58,8 @@ export interface Question {
   points: number;
   seconds: number | null;
   active: boolean;
+  /** Shown at the end of its lesson as an ungraded practice question (answer revealed after trying). */
+  practice?: boolean;
   created_at: string;
 }
 
@@ -125,6 +127,8 @@ export type Block =
   | { id: string; type: "equation"; latex: string }
   | { id: string; type: "image"; url: string; alt: string; caption: string }
   | { id: string; type: "callout"; tone: "note" | "tip" | "warning"; md: string }
+  /** Folded until the student taps it: answers to Test Yourself items, worked solutions. */
+  | { id: string; type: "reveal"; label: string; md: string }
   | { id: string; type: "divider" }
   | { id: string; type: "grading" };
 
@@ -149,6 +153,8 @@ export function newBlock(type: BlockType): Block {
       return { id, type, url: "", alt: "", caption: "" };
     case "callout":
       return { id, type, tone: "note", md: "" };
+    case "reveal":
+      return { id, type, label: "", md: "" };
     case "divider":
       return { id, type };
     case "grading":
