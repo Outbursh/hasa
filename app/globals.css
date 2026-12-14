@@ -348,3 +348,18 @@ table.history td { vertical-align: top; padding: .45rem .5rem; border-bottom: 1p
 @keyframes page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .page-enter { animation: page-enter .28s cubic-bezier(.2, .7, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
+
+/* Course covers (components/CourseCover.tsx) */
+.course-cover { display: block; width: 100%; object-fit: cover; border-radius: 8px; background-color: #24302b; }
+.course-cover.card { aspect-ratio: 2.1 / 1; }
+.course-cover.banner { aspect-ratio: 4.2 / 1; max-height: 220px; border-radius: var(--radius); }
+.course-cover.generated { display: grid; place-items: center; color: #f7f1e6;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(200, 85, 61, .32) 0 12px, transparent 12px 40px),
+    repeating-linear-gradient(-45deg, rgba(247, 241, 230, .09) 0 12px, transparent 12px 40px); }
+.course-cover.generated span { font-family: var(--display); font-weight: 700; font-size: clamp(1.3rem, 3.2vw, 2rem); letter-spacing: .02em;
+  background: rgba(0, 0, 0, .28); padding: .2rem .8rem; border-radius: 8px; }
+.course-cover.banner.generated span { font-size: clamp(1.6rem, 4vw, 2.6rem); }
+.course-card { display: block; padding-top: .7rem; }
+.course-card .course-cover { margin-bottom: .7rem; }
+@media (max-width: 560px) { .course-cover.banner { aspect-ratio: 3 / 1; } }

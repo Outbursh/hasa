@@ -26,6 +26,8 @@ export interface Course {
   grading?: Grading;
   join_approval?: boolean;
   level?: "college" | "jhs" | "shs";
+  /** picture shown on course cards and the course page (migration 0016); empty = a patterned cover */
+  cover_url?: string | null;
 }
 
 export interface GradingComponent {

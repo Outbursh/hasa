@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { shrinkImage } from "@/lib/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { RequireAuth } from "@/lib/auth";
@@ -96,7 +97,7 @@ function BlockFields({
                 }}
               />
             </label>
-            <span className="hint">PNG, JPG, GIF, WebP or SVG, up to 5 MB.</span>
+            <span className="hint">PNG, JPG, GIF, WebP or SVG. Big phone photos are shrunk automatically.</span>
           </div>
           <input type="text" value={block.caption} placeholder="Caption (optional)" onChange={(e) => onChange({ ...block, caption: e.target.value })} />
           <input type="text" value={block.alt} placeholder="Describe the image for screen readers" onChange={(e) => onChange({ ...block, alt: e.target.value })} />
@@ -247,9 +248,11 @@ function Editor() {
     edit(blocks.filter((_, k) => k !== i));
   }
 
-  async function upload(file: File): Promise<string | null> {
+  async function upload(original: File): Promise<string | null> {
+    // phone photos are shrunk in the browser first (lib/image.ts), so the 5 MB limit rarely matters
+    const file = await shrinkImage(original);
     if (file.size > MAX_IMAGE_BYTES) {
-      setError("That image is over 5 MB. Resize it and try again.");
+      setError("That image is over 5 MB even after shrinking. Try a smaller picture.");
       return null;
     }
     const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "") || "image";
