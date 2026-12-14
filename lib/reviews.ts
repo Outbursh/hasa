@@ -67,6 +67,9 @@ export const STATUS_LABEL: Record<ReviewStatus, string> = {
 
 export const OPEN_STATUSES: ReviewStatus[] = ["open", "teacher_replied"];
 
+/** Question text for a one-line label: Markdown emphasis and math markers removed. */
+const plain = (md: string) => md.replace(/[*_`]+/g, "").replace(/\$+/g, "").replace(/\s+/g, " ").trim();
+
 export async function loadReviews(opts: { courseId?: string; statuses?: ReviewStatus[]; limit?: number }): Promise<{ reviews: Review[]; error: unknown }> {
   const sb = supabase();
   let q = sb.from("hasa_reviews").select("*, messages:hasa_review_messages(*)").order("updated_at", { ascending: false }).limit(opts.limit ?? 200);
@@ -91,8 +94,19 @@ export async function loadReviews(opts: { courseId?: string; statuses?: ReviewSt
   ]);
   const names: Record<string, string> = {};
   for (const p of (ps.data ?? []) as Pick<Profile, "id" | "first_name" | "last_name" | "full_name" | "email">[]) names[p.id] = displayName(p);
-  const lt = new Map((ls.data ?? []).map((x) => [x.id, x.title]));
   const qt = new Map((qs.data ?? []).map((x) => [x.id, x]));
+  // lesson + week of every flagged lesson and of every flagged question's lesson, so long courses can be navigated
+  const allLessonIds = [...new Set([...lessonIds, ...(qs.data ?? []).map((x) => x.lesson_id).filter(Boolean)])] as string[];
+  const lw = allLessonIds.length
+    ? await sb.from("hasa_lessons").select("id, title, week:hasa_weeks(number)").in("id", allLessonIds)
+    : { data: [] as { id: string; title: string; week: { number: number } | null }[] };
+  const where = new Map(
+    ((lw.data ?? []) as unknown as { id: string; title: string; week: { number: number } | { number: number }[] | null }[]).map((x) => {
+      const wk = Array.isArray(x.week) ? x.week[0] : x.week;
+      return [x.id, `${wk ? `Week ${wk.number} · ` : ""}${x.title}`];
+    }),
+  );
+  const lt = new Map((ls.data ?? []).map((x) => [x.id, where.get(x.id) ?? x.title]));
   const ct = new Map((cs.data ?? []).map((x) => [x.id, x.code]));
   for (const r of reviews) {
     r.names = names;
@@ -102,7 +116,8 @@ export async function loadReviews(opts: { courseId?: string; statuses?: ReviewSt
       r.itemLessonId = r.lesson_id;
     } else if (r.question_id) {
       const qq = qt.get(r.question_id);
-      r.itemLabel = `Question: ${qq ? qq.prompt.slice(0, 140) + (qq.prompt.length > 140 ? "…" : "") : "(deleted question)"}`;
+      const inLesson = qq?.lesson_id ? where.get(qq.lesson_id) : null;
+      r.itemLabel = `Question${inLesson ? ` in ${inLesson}` : ""}: ${qq ? plain(qq.prompt).slice(0, 140) + (plain(qq.prompt).length > 140 ? "…" : "") : "(deleted question)"}`;
       r.itemLessonId = qq?.lesson_id ?? null;
     }
   }

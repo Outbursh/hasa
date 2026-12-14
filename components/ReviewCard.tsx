@@ -62,8 +62,8 @@ export default function ReviewCard({ review, myId, isReviewer, showCourse, onCha
       <h3 style={{ margin: ".5rem 0 .2rem" }}>{review.summary}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         Flagged by <b>{who(review.created_by)}</b>, {when(review.created_at)} · {review.itemLabel}
-        {editHref && <> · <Link href={editHref}>Open the lesson</Link></>}
-        {review.question_id && <> · <Link href={`/c/${review.course_id}?tab=bank`}>Question bank</Link></>}
+        {review.question_id && <> · <Link href={`/c/${review.course_id}?tab=bank&q=${review.question_id}`}>Open this question</Link></>}
+        {editHref && <> · <Link href={editHref}>{review.question_id ? "Open its lesson" : "Open this lesson"}</Link></>}
       </p>
       {review.detail && <div className="review-detail"><Markdown>{review.detail}</Markdown></div>}
 

@@ -305,3 +305,6 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   columns (sign-up, Account page, Google profiles via hasa_ensure_profile, admin edits). Chainage's public.profiles untouched.
   Name inputs on /signup and /account show capitals as typed. Dry run 5/0 locally. Existing rows: `supabase/seed/names_upper_backfill.sql`
   run 2026-12-14 ~11:35 PHT at Earl's request ("diy"); it went through without an approval card. 15 of 17 profiles converted; 0 left.
+- Review links (Earl: "when a question or lesson has a review it should have a link to that specific question or lesson"): cards
+  say "Question in Week N · <lesson>: …" and link "Open this question" → `/c/<course>?tab=bank&q=<id>` (Question bank filters to
+  that question's lesson, scrolls to it, outlines it) and "Open this lesson"/"Open its lesson" → the lesson editor.
