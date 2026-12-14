@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
+import { LIVE_ORIGIN, isUnlistedPreview } from "@/lib/site";
 
 /**
  * "Continue with Google". Google checks the password, so Hasa never sees or stores it.
@@ -10,10 +11,13 @@ import { supabase, friendlyError } from "@/lib/supabase";
  *
  * Needs (Supabase dashboard, not code): Auth → Providers → Google enabled, and
  * Auth → URL Configuration → Redirect URLs containing https://hasa-two.vercel.app/** (and localhost for dev).
+ * On a Vercel preview copy the button is replaced by a note (see lib/site.ts): Supabase would send the user to Chainage.
  */
 export default function GoogleSignIn({ next }: { next: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  useEffect(() => setPreview(isUnlistedPreview()), []);
 
   // A failed Google sign-in comes back as #error=…&error_description=… (or ?error=…). Show it, then clean the address bar.
   useEffect(() => {
@@ -47,6 +51,16 @@ export default function GoogleSignIn({ next }: { next: string }) {
       setBusy(false);
     }
   }
+
+  if (preview)
+    return (
+      <div className="google-signin">
+        <div className="notice info small">
+          This is a preview copy of Hasa, so Google sign-in is turned off here (it would send you to Chainage instead). Sign in with
+          your email and password below, or use Google on <a href={LIVE_ORIGIN}>hasa-two.vercel.app</a>.
+        </div>
+      </div>
+    );
 
   return (
     <div className="google-signin">

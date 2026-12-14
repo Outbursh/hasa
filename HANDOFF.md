@@ -283,3 +283,9 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   with ↑/↓ and Settings; student course page shows the quiz inside its week (quizzes in hidden weeks fall back to the top list);
   lesson Previous/Next step onto a placed quiz; Quizzes tab has "Show in week". Before 0013 is applied the app degrades to the
   old top "Quizzes" list (selects of week_id fail quietly).
+- Preview sign-in (Earl, 2026-12-14: Google sign-in on the PR #2 preview landed him in Chainage). Cause: Supabase Redirect URLs list
+  has only chainage-nu + hasa-two, so a preview return address falls back to the Site URL (Chainage); auth logs confirm (the
+  10:21 PHT attempt resolved to chainage-nu; every hasa-two sign-in returned to hasa-two). Fix in code (`lib/site.ts`): on a
+  *.vercel.app address other than hasa-two, the Google button is replaced by a note (use email/password), and reset/sign-up email
+  links point to hasa-two. Dashboard fix for Earl: add `https://hasa-git-*-outburshs-projects.vercel.app/**` to Redirect URLs, then
+  set NEXT_PUBLIC_GOOGLE_ON_PREVIEWS=1 for Vercel Preview to bring the Google button back on previews. Leave Site URL = Chainage.
