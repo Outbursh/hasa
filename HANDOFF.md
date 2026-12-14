@@ -308,3 +308,21 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Review links (Earl: "when a question or lesson has a review it should have a link to that specific question or lesson"): cards
   say "Question in Week N · <lesson>: …" and link "Open this question" → `/c/<course>?tab=bank&q=<id>` (Question bank filters to
   that question's lesson, scrolls to it, outlines it) and "Open this lesson"/"Open its lesson" → the lesson editor.
+
+## Google-only accounts (PR #5, 2026-12-14)
+- Earl first chose an email-verification step (Brevo), then: "would it be simpler if we only use google accounts only?" → "yes".
+  Reason it matters: Chainage's `auto_confirm_email()` confirmed every email sign-up with no proof of ownership, and Supabase links a
+  later Google login to a confirmed account with the same email, so someone could register another person's email and share their
+  account. Hasa and Chainage share auth, so only refusing ALL email sign-ups closes it (a "hasa"-marked check alone doesn't).
+- Migration `0015_hasa_google_only.sql` (additive): the same trigger now refuses every new provider-'email' account
+  (`email_signup_closed`) unless it carries the vault's live capture code (`vault_capture`, sha256-checked against hasa_vault_config;
+  stripped from stored metadata). Google sign-ups are confirmed as before. Existing accounts untouched (0 unconfirmed on 2026-12-14).
+  Side effects: Chainage email sign-ups stop; dashboard "Add user"/"Invite" is refused too (undo body is in the file). Dry run 8/0
+  (the old trigger fails 7 of 8).
+- App: /signup shows only Continue with Google (email form only on a browser opened from the vault capture link: "Create test
+  account"); /login has Google first and "Sign in with email and password (older accounts)" folded below (open on previews, where
+  Google is off). Guide updated. On 2026-12-14: 17 accounts; admin on Google; 16 students: 6 Google, 10 password-only (9 of them
+  Gmail, so Continue with Google opens the same account), 1 non-Gmail.
+- Apply 0015 only after this branch is live (the old sign-up page would show the raw "Database error saving new user").
+- Also on this branch: 0011 dry run fixed (37/0 on top of 0012–0014) and the Test Yourself "Show answer" rule in docs/daily-review.md
+  (the scheduled task's own prompt still needs the same edit: blocked without Earl's explicit OK).

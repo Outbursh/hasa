@@ -32,6 +32,9 @@ export function friendlyError(err: unknown): string {
     not_authenticated: "Please sign in first.",
     school_required: "Please enter your school.",
     "Invalid login credentials": "Wrong email or password.",
+    // migration 0015: new accounts are Google-only (a refused sign-up surfaces as this Supabase message)
+    email_signup_closed: "New Hasa accounts use Google. Tap Continue with Google.",
+    "Database error saving new user": "New Hasa accounts use Google. Tap Continue with Google.",
     "Failed to fetch": "Can't reach the server. Check your internet connection and try again.",
     quiz_not_available: "This quiz isn't available to you.",
     quiz_not_open_yet: "This quiz hasn't opened yet.",

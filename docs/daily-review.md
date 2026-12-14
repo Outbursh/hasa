@@ -40,7 +40,9 @@ their own material and reply; the admin (Earl) resolves or dismisses the flags.
    - **suitability**: content not suitable for the level, especially for Junior/Senior High (minors).
    - **copying**: long passages that look copied word for word from a published textbook (e.g. copyright lines, publisher text).
    - **format**: only for *published* lessons or *active* questions: empty picture placeholders, leftover yellow "Teacher check"
-     boxes, broken math, garbled text. Don't flag drafts for being unfinished.
+     boxes, broken math, garbled text, and answers to Test Yourself / practice exercises printed openly instead of inside a
+     "Show answer" box (a block of type `reveal`): every such answer must be hidden until the student taps it (Earl, 2026-12-14).
+     Don't flag drafts for being unfinished.
    Be conservative: flag real problems only. No style or wording preferences. If unsure, don't flag, or flag as severity `info`.
 4. Flag each problem once:
    `set local role hasa_reviewer; select public.hasa_review_flag('<run_id>', '<lesson|question>', '<item id>', '<category>', '<info|warning|serious>', '<one-line summary, max 500 chars>', '<detail: what is wrong, your working, and what it should probably be>', <hold true|false>);`

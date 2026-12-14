@@ -7,6 +7,7 @@ import { supabase, friendlyError, safeNext } from "@/lib/supabase";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/lib/auth";
 import GoogleSignIn from "@/components/GoogleSignIn";
+import { isUnlistedPreview } from "@/lib/site";
 
 function LoginForm() {
   const router = useRouter();
@@ -17,6 +18,9 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Hasa signs people in with Google; email + password stays only for accounts made before that (and on previews, where Google is off)
+  const [preview, setPreview] = useState(false);
+  useEffect(() => setPreview(isUnlistedPreview()), []);
 
   useEffect(() => {
     if (!loading && session) router.replace(next);
@@ -36,7 +40,13 @@ function LoginForm() {
   return (
     <div className="narrow card">
       <h1>Sign in</h1>
-      <GoogleSignIn next={next} />
+      <GoogleSignIn next={next} divider={false} />
+      <details className="older-login" open={preview || undefined}>
+        <summary>Sign in with email and password (older accounts)</summary>
+        <p className="small muted" style={{ marginTop: ".4rem" }}>
+          Made your Hasa account with a password before? It still works here. If it&apos;s a Gmail address, you can also tap
+          Continue with Google: it opens the same account, with your courses and scores.
+        </p>
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="email">Email</label>
@@ -51,8 +61,11 @@ function LoginForm() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <div className="spread mt small">
+      <div className="small mt">
         <Link href="/forgot">Forgot password?</Link>
+      </div>
+      </details>
+      <div className="spread mt small">
         <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>
       </div>
     </div>

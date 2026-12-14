@@ -19,7 +19,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
     steps: [
       {
         title: "Create your account (or sign in)",
-        body: "Use your real first and last name so your teacher can find you on the class list.",
+        body: "Tap Continue with Google and pick your school or personal Google account. Make sure your Google name is your real first and last name so your teacher can find you on the class list.",
         link: { href: "/signup", label: "Create account" },
       },
       {
@@ -37,14 +37,14 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       },
       {
         title: "Finish with Test Yourself",
-        body: "Each week ends with Test Yourself questions. Answer them on paper first, then check the answers below them.",
+        body: "Each week ends with Test Yourself questions. Answer them on paper first, then tap Show answer under each one to check.",
       },
     ],
     tips: [
       "Don't see a lesson? Your teacher hasn't opened that week yet.",
       "Picked the wrong section? Ask your teacher; they can move you.",
       "Joined but can't see the course yet? Your teacher hasn't accepted your request.",
-      "Forgot your password? Use “Forgot password?” on the sign-in page.",
+      "Made your account with a password before Hasa switched to Google? Open “Sign in with email and password” on the sign-in page (Forgot password? is there too), or tap Continue with Google if it's a Gmail address.",
       "Hasa works on phones. Add it to your home screen from your browser's menu for quick access.",
       "Are you a teacher? Press “Request teacher access” on your Courses page. Once an administrator approves it, the teacher guide appears here.",
     ],
