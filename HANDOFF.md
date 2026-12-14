@@ -304,4 +304,4 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
   trigger `hasa_profiles_names_upper` trims + uppercases first_name, last_name and full_name on insert and on update of those
   columns (sign-up, Account page, Google profiles via hasa_ensure_profile, admin edits). Chainage's public.profiles untouched.
   Name inputs on /signup and /account show capitals as typed. Dry run 5/0 locally. Existing rows: `supabase/seed/names_upper_backfill.sql`
-  (an UPDATE, so the connector's approval card is needed; Earl runs it in the SQL editor). 15 of 17 profiles needed it on 2026-12-14.
+  run 2026-12-14 ~11:35 PHT at Earl's request ("diy"); it went through without an approval card. 15 of 17 profiles converted; 0 left.
