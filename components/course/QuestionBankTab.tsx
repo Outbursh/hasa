@@ -11,7 +11,7 @@ import type { Course, OrderedLesson, Question } from "@/lib/types";
 type Draft = {
   id?: string;
   lesson_id: string;
-  kind: "mc" | "numeric";
+  kind: "mc" | "numeric" | "written";
   prompt: string;
   choices: string[];
   correctIndex: number;
@@ -19,6 +19,8 @@ type Draft = {
   tol: string;
   tol_type: "pct" | "abs";
   unit: string;
+  model: string;
+  rubric: string;
   explanation: string;
   points: string;
   seconds: string;
@@ -36,6 +38,8 @@ const blank = (lessonId: string): Draft => ({
   tol: "1",
   tol_type: "pct",
   unit: "",
+  model: "",
+  rubric: "",
   explanation: "",
   points: "1",
   seconds: "",
@@ -55,6 +59,8 @@ function toDraft(q: Question): Draft {
     tol: q.correct.tol != null ? String(q.correct.tol) : "1",
     tol_type: q.correct.tol_type ?? "pct",
     unit: q.correct.unit ?? "",
+    model: q.correct.model ?? "",
+    rubric: q.correct.rubric ?? "",
     explanation: q.explanation ?? "",
     points: String(q.points),
     seconds: q.seconds ? String(q.seconds) : "",
@@ -70,6 +76,9 @@ function draftProblem(d: Draft): string | null {
     const filled = d.choices.map((c) => c.trim()).filter(Boolean);
     if (filled.length < 2) return "Give at least two choices.";
     if (!d.choices[d.correctIndex]?.trim()) return "Mark which filled-in choice is correct.";
+  } else if (d.kind === "written") {
+    if (!d.model.trim()) return "Write the model answer: the overnight check compares students' answers with it.";
+    if (d.practice) return "Written questions can't be practice questions (practice answers are checked instantly).";
   } else {
     if (d.value.trim() === "" || isNaN(Number(d.value))) return "Enter the correct numeric answer.";
     if (d.tol.trim() === "" || isNaN(Number(d.tol)) || Number(d.tol) < 0) return "Enter a tolerance (0 or more).";
@@ -83,11 +92,14 @@ function Editor({
   draft,
   lessons,
   practiceReady,
+  writtenReady,
   onCancel,
   onSaved,
 }: {
   draft: Draft;
   lessons: OrderedLesson[];
+  /** false until migration 0017 adds written questions */
+  writtenReady: boolean;
   /** false until migration 0012 adds hasa_questions.practice: then the field is neither shown nor sent */
   practiceReady: boolean;
   onCancel: () => void;
@@ -118,12 +130,17 @@ function Editor({
       kind: d.kind,
       prompt: d.prompt.trim(),
       choices,
-      correct: d.kind === "mc" ? { index: correctIndex } : { value: Number(d.value), tol: Number(d.tol), tol_type: d.tol_type, ...(d.unit.trim() ? { unit: d.unit.trim() } : {}) },
+      correct:
+        d.kind === "mc"
+          ? { index: correctIndex }
+          : d.kind === "written"
+            ? { model: d.model.trim(), ...(d.rubric.trim() ? { rubric: d.rubric.trim() } : {}) }
+            : { value: Number(d.value), tol: Number(d.tol), tol_type: d.tol_type, ...(d.unit.trim() ? { unit: d.unit.trim() } : {}) },
       explanation: d.explanation.trim() || null,
       points: Number(d.points),
       seconds: d.seconds ? Number(d.seconds) : null,
       active: d.active,
-      ...(practiceReady ? { practice: d.practice } : {}),
+      ...(practiceReady ? { practice: d.kind === "written" ? false : d.practice } : {}),
     };
     const sb = supabase();
     const res = d.id
@@ -154,6 +171,7 @@ function Editor({
           <select value={d.kind} onChange={(e) => set("kind", e.target.value as Draft["kind"])}>
             <option value="mc">Multiple choice</option>
             <option value="numeric">Numeric answer</option>
+            {(writtenReady || d.kind === "written") && <option value="written">Written answer (checked overnight)</option>}
           </select>
         </div>
       </div>
@@ -181,6 +199,26 @@ function Editor({
           )}
           <div className="hint">Choices are shuffled for each student.</div>
         </div>
+      ) : d.kind === "written" ? (
+        <>
+          <div className="field">
+            <label>Model answer</label>
+            <textarea value={d.model} onChange={(e) => set("model", e.target.value)} placeholder="What a full-marks answer says, in a few sentences." />
+          </div>
+          <div className="field">
+            <label>How to score it (rubric, optional but recommended)</label>
+            <textarea
+              style={{ minHeight: "4rem" }}
+              value={d.rubric}
+              onChange={(e) => set("rubric", e.target.value)}
+              placeholder={"2 pts: names the 1-4-2-4-1 weights\n2 pts: multiplies by h/3\n1 pt: says the strips must be even"}
+            />
+            <div className="hint">
+              Students type their answer. The 1:35 AM check suggests a score and a reason using this rubric; you confirm or change it under
+              Quizzes → Written answers. Students see the score the next day, after you confirm.
+            </div>
+          </div>
+        </>
       ) : (
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field" style={{ flex: "1 1 140px" }}>
@@ -220,7 +258,7 @@ function Editor({
         <label className="checkbox field">
           <input type="checkbox" checked={d.active} onChange={(e) => set("active", e.target.checked)} /> Active (used in quizzes)
         </label>
-        {practiceReady && (
+        {practiceReady && d.kind !== "written" && (
           <label className="checkbox field">
             <input type="checkbox" checked={d.practice} onChange={(e) => set("practice", e.target.checked)} /> Practice (shown at the end of its lesson)
           </label>
@@ -257,19 +295,23 @@ export default function QuestionBankTab({ course }: { course: Course }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchBusy, setBatchBusy] = useState(false);
   const [practiceReady, setPracticeReady] = useState(false);
+  const [writtenReady, setWrittenReady] = useState(false);
   // ?q=<question id> (from a review note): show that question's lesson, scroll to it and highlight it
   const target = useSearchParams().get("q");
   const [focused, setFocused] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [{ lessons: ls, error: e1 }, q, rv, pr] = await Promise.all([
+    const [{ lessons: ls, error: e1 }, q, rv, pr, wq] = await Promise.all([
       loadOrderedLessons(course.id),
       supabase().from("hasa_questions").select("*").eq("course_id", course.id).order("created_at"),
       supabase().from("hasa_reviews").select("question_id, hold").eq("course_id", course.id).not("question_id", "is", null).in("status", ["open", "teacher_replied"]),
       // does the practice column exist yet (migration 0012)?
       supabase().from("hasa_questions").select("practice", { count: "exact", head: true }).eq("course_id", course.id),
+      // are written questions available yet (migration 0017)?
+      supabase().rpc("hasa_written_queue", { p_course: course.id }),
     ]);
     setPracticeReady(!pr.error);
+    setWrittenReady(!wq.error);
     const fm = new Map<string, { hold: boolean; n: number }>();
     for (const r of (rv.data ?? []) as { question_id: string; hold: boolean }[]) {
       const cur = fm.get(r.question_id) ?? { hold: false, n: 0 };
@@ -406,6 +448,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
           draft={editing}
           lessons={lessons}
           practiceReady={practiceReady}
+          writtenReady={writtenReady}
           onCancel={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
@@ -420,6 +463,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
             draft={editing}
             lessons={lessons}
             practiceReady={practiceReady}
+            writtenReady={writtenReady}
             onCancel={() => setEditing(null)}
             onSaved={async () => {
               setEditing(null);
@@ -432,7 +476,7 @@ export default function QuestionBankTab({ course }: { course: Course }) {
               <span className="small muted">
                 <input type="checkbox" aria-label="Select question" checked={selected.has(q.id)} onChange={(e) => pick(q.id, e.target.checked)} style={{ marginRight: ".4rem", verticalAlign: "middle" }} />
                 {n + 1}. {q.lesson_id && lessonIndex.has(q.lesson_id) ? lessonLabel(lessons[lessonIndex.get(q.lesson_id)!]) : "No lesson"} ·{" "}
-                {q.kind === "mc" ? "Multiple choice" : "Numeric"} · {q.points} pt{q.points === 1 ? "" : "s"}
+                {q.kind === "mc" ? "Multiple choice" : q.kind === "written" ? "Written" : "Numeric"} · {q.points} pt{q.points === 1 ? "" : "s"}
               </span>
               <span className="row" style={{ gap: ".3rem" }}>
                 {flags.get(q.id) && (
@@ -456,6 +500,17 @@ export default function QuestionBankTab({ course }: { course: Course }) {
                   </li>
                 ))}
               </ol>
+            ) : q.kind === "written" ? (
+              <div className="small written-key">
+                <div>
+                  <strong>Model answer:</strong> {q.correct.model}
+                </div>
+                {q.correct.rubric && (
+                  <div style={{ whiteSpace: "pre-line" }}>
+                    <strong>Rubric:</strong> {q.correct.rubric}
+                  </div>
+                )}
+              </div>
             ) : (
               <p className="small" style={{ margin: ".2rem 0 .4rem" }}>
                 Answer: <strong>{q.correct.value}</strong> {q.correct.unit} (± {q.correct.tol}

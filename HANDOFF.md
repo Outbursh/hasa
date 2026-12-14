@@ -364,3 +364,22 @@ Students join with a 6-character course code. Live at https://hasa-two.vercel.ap
 - Earl: "i dont like how the sign in page looks". `components/AuthShell.tsx` is now one rounded card: form left (Hasa mark, "Welcome back",
   a large Continue with Google button, older-login link), and on screens over 820 px a light teal panel right showing a sample week
   outline with ticks and a Show answer card (decorative, aria-hidden). The dark plaid panel is gone. Phones show only the form.
+
+## Written questions, checked overnight (2026-12-14)
+- Earl: "is it possible to include auto checking feature through AI included on our daily check every 135am?" → "checking and having
+  results by the next day is already a good way to automate". Design: the 1:35 AM review SUGGESTS a score and reason; the teacher
+  confirms (or changes) it; only confirmed scores count and reach the student.
+- Migration `0017_hasa_written_questions.sql` REQUIRES 0011 first (it re-creates 0011's quiz functions with written items). Neither is
+  applied yet; both contain DROP CONSTRAINT/POLICY lines, so run them in the Supabase SQL editor: 0011, then 0017. Dry run:
+  `supabase/tests/0017_written_dryrun.sql` (37/0 on top of 0011; 0011, 0012, 0013 tests still pass).
+- Question kind `written`: correct = {model, rubric}; no practice; answers up to 4000 chars; no AI-trap note. On finish each written
+  item scores 0 and gets a `hasa_written_marks` row (blank/late → confirmed 0 at once). `hasa_quiz_sessions.written_pending` counts
+  what's unconfirmed; `hasa_written_confirm` re-adds the attempt score (`hasa_written_recount`) and logs `written_marked`.
+- Reviewer (role hasa_reviewer): `hasa_review_written_pending()` (no student names) and `hasa_review_written_suggest()` (status
+  waiting → suggested only). It can't confirm, update the table or touch scores. Steps W1–W4 in docs/daily-review.md; the scheduled
+  task's prompt must be updated to match (needs Earl's OK: "update the Hasa daily review task").
+- App: question editor offers "Written answer" once 0017 is in (detected via the hasa_written_queue RPC). `components/WrittenMarks.tsx`
+  = "Written answers to confirm" on the Quizzes tab (only when something waits) and on each quiz's results page; Accept / Confirm
+  score / Accept all (with a confirm dialog). Students see "Being checked" and the note/feedback after confirmation.
+- Gradebook unchanged: it uses the attempt score, so unconfirmed written items count as 0 until confirmed.
+- Not done yet: written questions in the "Import from AI" lesson format (lib/lessonFormat.ts) — add `=== QUESTION: written ===` later.

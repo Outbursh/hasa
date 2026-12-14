@@ -1,5 +1,6 @@
 "use client";
 
+import WrittenMarks from "@/components/WrittenMarks";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, friendlyError } from "@/lib/supabase";
@@ -207,6 +208,7 @@ export default function QuizzesTab({ course }: { course: Course }) {
   return (
     <div>
       {error && <div className="notice bad">{error}</div>}
+      <WrittenMarks courseId={course.id} hideWhenEmpty />
       <div className="spread" style={{ marginBottom: "1rem" }}>
         <p className="muted small" style={{ margin: 0 }}>
           A quiz covers a <strong>range of lessons</strong>, from any lesson to any later lesson, even across weeks. Items are drawn at random from the active questions in that range.

@@ -12,7 +12,7 @@ interface Current {
   done: boolean;
   index: number;
   count: number;
-  kind: "mc" | "numeric";
+  kind: "mc" | "numeric" | "written";
   prompt: string;
   choices: string[];
   unit: string | null;
@@ -30,7 +30,27 @@ interface Result {
   total: number;
   finalized_by: string;
   leaves: number;
-  review: { i: number; kind: string; prompt: string; choices: string[]; answer: string | null; correct: boolean; points: number; key: number | { value: number; unit?: string; tol: number; tol_type?: string }; explanation: string | null; late: boolean }[] | null;
+  /** written answers still waiting for the overnight check and the teacher (migration 0017) */
+  written_pending?: number;
+  review:
+    | {
+        i: number;
+        kind: string;
+        prompt: string;
+        choices: string[];
+        answer: string | null;
+        correct: boolean;
+        points: number;
+        key: number | { value?: number; unit?: string; tol?: number; tol_type?: string; model?: string };
+        explanation: string | null;
+        late: boolean;
+        /** written items */
+        status?: "waiting" | "suggested" | "confirmed";
+        awarded?: number | null;
+        note?: string | null;
+        suggested_reason?: string | null;
+      }[]
+    | null;
 }
 
 const ended: Record<string, string> = {
@@ -57,6 +77,8 @@ function Runner({ sessionId, onDone }: { sessionId: string; onDone: () => void }
   const [leaves, setLeaves] = useState(0);
   const [warn, setWarn] = useState<string | null>(null);
   const curRef = useRef<Current | null>(null);
+  // what's typed so far: a written answer is sent as it stands when its time runs out
+  const answerRef = useRef("");
   const busyRef = useRef(false);
   const queue = useRef<{ type: string; ms?: number }[]>([]);
   const awaySince = useRef<number | null>(null);
@@ -74,6 +96,7 @@ function Runner({ sessionId, onDone }: { sessionId: string; onDone: () => void }
       curRef.current = cc;
       setCur(cc);
       setAnswer("");
+      answerRef.current = "";
       setLeft(cc.item_seconds_left);
       setTotalLeft(cc.total_seconds_left);
       setLeaves(cc.leaves);
@@ -182,7 +205,7 @@ function Runner({ sessionId, onDone }: { sessionId: string; onDone: () => void }
       setLeft((s) => {
         if (s <= 1) {
           clearInterval(t);
-          if (navigator.onLine) submit(null);
+          if (navigator.onLine) submit(curRef.current?.kind === "written" && answerRef.current.trim() ? answerRef.current : null);
           return 0;
         }
         return s - 1;
@@ -239,6 +262,26 @@ function Runner({ sessionId, onDone }: { sessionId: string; onDone: () => void }
               </label>
             ))}
           </div>
+        ) : cur.kind === "written" ? (
+          <div className="mt">
+            <textarea
+              className="written-answer"
+              value={answer}
+              maxLength={4000}
+              onChange={(e) => {
+                setAnswer(e.target.value);
+                answerRef.current = e.target.value;
+              }}
+              placeholder="Type your answer"
+              aria-label="Your answer"
+              autoComplete="off"
+              spellCheck
+            />
+            <div className="hint spread">
+              <span>Checked overnight; your teacher confirms the score. What you&apos;ve typed is sent when the time runs out.</span>
+              <span>{answer.length}/4000</span>
+            </div>
+          </div>
         ) : (
           <div className="row mt">
             <input
@@ -258,7 +301,7 @@ function Runner({ sessionId, onDone }: { sessionId: string; onDone: () => void }
       </div>
       {error && <div className="notice bad">{error}</div>}
       <div className="row mt">
-        <button className="btn btn-accent" disabled={busy || !online || !answer.trim()} onClick={() => submit(answer.trim())}>
+        <button className="btn btn-accent" disabled={busy || !online || !answer.trim()} onClick={() => submit(cur.kind === "written" ? answer : answer.trim())}>
           {busy ? "Sending…" : cur.index + 1 === cur.count ? "Submit last answer" : "Next →"}
         </button>
         <span className="small muted">You can&apos;t go back to earlier items.</span>
@@ -286,13 +329,30 @@ function ResultView({ sessionId }: { sessionId: string }) {
       <p className="muted" style={{ margin: 0 }}>
         {ended[r.finalized_by] ?? ""}
       </p>
+      {!!r.written_pending && (
+        <div className="notice info small mt">
+          {r.written_pending === 1 ? "1 written answer is" : `${r.written_pending} written answers are`} waiting to be checked, so this score
+          counts {r.written_pending === 1 ? "it" : "them"} as 0 for now. Answers are checked overnight and your teacher confirms the score; check back
+          tomorrow.
+        </div>
+      )}
       {r.review ? (
         <div className="mt">
           {r.review.map((it) => (
             <div key={it.i} className="review-item">
               <div className="spread small">
                 <strong>Item {it.i + 1}</strong>
-                <span className={`pill ${it.correct ? "on" : "warn"}`}>{it.correct ? `+${it.points}` : "0"}</span>
+                {it.kind === "written" ? (
+                  it.status === "confirmed" ? (
+                    <span className={`pill ${it.awarded ? "on" : "warn"}`}>
+                      {it.awarded} / {it.points}
+                    </span>
+                  ) : (
+                    <span className="pill">Being checked</span>
+                  )
+                ) : (
+                  <span className={`pill ${it.correct ? "on" : "warn"}`}>{it.correct ? `+${it.points}` : "0"}</span>
+                )}
               </div>
               <Markdown>{it.prompt}</Markdown>
               {it.kind === "mc" ? (
@@ -304,6 +364,20 @@ function ResultView({ sessionId }: { sessionId: string }) {
                     </li>
                   ))}
                 </ol>
+              ) : it.kind === "written" ? (
+                <div className="small written-review">
+                  <div className="written-mine">{it.answer?.trim() ? it.answer : "—"}</div>
+                  {it.status === "confirmed" && (it.note || it.suggested_reason) && (
+                    <p style={{ margin: ".3rem 0 0" }}>
+                      <strong>Feedback:</strong> {it.note || it.suggested_reason}
+                    </p>
+                  )}
+                  {typeof it.key === "object" && it.key.model && (
+                    <p style={{ margin: ".3rem 0 0" }}>
+                      <strong>Model answer:</strong> {it.key.model}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="small" style={{ margin: 0 }}>
                   Your answer: <strong>{it.answer ?? "—"}</strong> · correct: {typeof it.key === "object" ? `${it.key.value} ${it.key.unit ?? ""}` : ""}

@@ -8,6 +8,7 @@ import { supabase, friendlyError } from "@/lib/supabase";
 import { confirmDialog } from "@/lib/dialog";
 import { Markdown } from "@/components/LessonBlocks";
 import { displayName, type Profile, type Quiz } from "@/lib/types";
+import WrittenMarks from "@/components/WrittenMarks";
 
 interface SessionRow {
   id: string;
@@ -22,6 +23,8 @@ interface SessionRow {
   finalized_by: string | null;
   cur_index: number;
   items: unknown[];
+  /** written answers not yet confirmed (migration 0017; absent before) */
+  written_pending?: number;
 }
 interface Student {
   user_id: string;
@@ -39,16 +42,21 @@ interface Grant {
 }
 interface ReviewItem {
   i: number;
-  kind: "mc" | "numeric";
+  kind: "mc" | "numeric" | "written";
   prompt: string;
   choices: string[];
   answer: string | null;
   late: boolean;
   correct: boolean;
   points: number;
-  key: number | { value: number; tol: number; tol_type?: string; unit?: string };
+  key: number | { value?: number; tol?: number; tol_type?: string; unit?: string; model?: string; rubric?: string };
   explanation: string | null;
   trap_hit: boolean;
+  status?: "waiting" | "suggested" | "confirmed";
+  awarded?: number | null;
+  suggested_points?: number | null;
+  suggested_reason?: string | null;
+  note?: string | null;
 }
 
 const reason: Record<string, string> = { completed: "Finished", time: "Time ran out", leave_limit: "Leave limit", teacher: "Ended by teacher" };
@@ -91,7 +99,13 @@ function Review({ sessionId, onClose }: { sessionId: string; onClose: () => void
             <strong>Item {r.i + 1}</strong>
             <span>
               {r.trap_hit && <span className="pill warn">AI-trap answer</span>} {r.late && <span className="pill warn">Late</span>}{" "}
-              <span className={`pill ${r.correct ? "on" : "warn"}`}>{r.correct ? `+${r.points}` : "0"}</span>
+              {r.kind === "written" ? (
+                <span className={`pill ${r.status === "confirmed" ? (r.awarded ? "on" : "warn") : ""}`}>
+                  {r.status === "confirmed" ? `${r.awarded} / ${r.points}` : r.status === "suggested" ? `Suggested ${r.suggested_points} / ${r.points}` : "Waiting"}
+                </span>
+              ) : (
+                <span className={`pill ${r.correct ? "on" : "warn"}`}>{r.correct ? `+${r.points}` : "0"}</span>
+              )}
             </span>
           </div>
           <Markdown>{r.prompt}</Markdown>
@@ -106,9 +120,23 @@ function Review({ sessionId, onClose }: { sessionId: string; onClose: () => void
               ))}
               {r.answer == null && <li style={{ listStyle: "none", marginLeft: "-1.4rem" }} className="small muted">No answer</li>}
             </ol>
+          ) : r.kind === "written" ? (
+            <div className="small written-review">
+              <div className="written-mine">{r.answer?.trim() ? r.answer : "No answer"}</div>
+              {r.suggested_reason && (
+                <p style={{ margin: ".3rem 0 0" }}>
+                  <strong>Claude:</strong> {r.suggested_reason}
+                </p>
+              )}
+              {r.note && (
+                <p style={{ margin: ".3rem 0 0" }}>
+                  <strong>Your note:</strong> {r.note}
+                </p>
+              )}
+            </div>
           ) : (
             <p className="small" style={{ margin: 0 }}>
-              Answered <strong>{r.answer ?? "—"}</strong>; key {typeof r.key === "object" ? `${r.key.value} ${r.key.unit ?? ""} (± ${r.key.tol}${r.key.tol_type === "abs" ? "" : "%"})` : ""}
+              Answered <strong>{r.answer ?? "—"}</strong>; key {typeof r.key === "object" && r.key.value != null ? `${r.key.value} ${r.key.unit ?? ""} (± ${r.key.tol}${r.key.tol_type === "abs" ? "" : "%"})` : ""}
             </p>
           )}
         </div>
@@ -137,7 +165,7 @@ function Results() {
     await sb.rpc("hasa_quiz_finalize_expired", { p_quiz: quizId });
     const [q, s, e, g, sec] = await Promise.all([
       sb.from("hasa_quizzes").select("*").eq("id", quizId).maybeSingle(),
-      sb.from("hasa_quiz_sessions").select("id, user_id, attempt_no, started_at, submitted_at, score, total, leaves, trap_hits, finalized_by, cur_index, items").eq("quiz_id", quizId).order("started_at"),
+      sb.from("hasa_quiz_sessions").select("*").eq("quiz_id", quizId).order("started_at"),
       sb.from("hasa_enrollments").select("user_id, section_id, status, profile:hasa_profiles!hasa_enrollments_user_id_fkey(first_name, last_name, full_name, email)").eq("course_id", id),
       sb.from("hasa_quiz_grants").select("*").eq("quiz_id", quizId).order("created_at", { ascending: false }),
       sb.from("hasa_sections").select("id, name").eq("course_id", id),
@@ -245,7 +273,8 @@ function Results() {
         <span>{new Set(sessions.map((s) => s.user_id)).size} students took it</span>·<span>{notTaken.length} not yet</span>·
         <span>average {avg != null ? `${(avg * 100).toFixed(1)}%` : "—"}</span>·<span>{sessions.filter((s) => s.trap_hits > 0).length} attempts with AI-trap answers</span>
       </div>
-      <div className="row" style={{ marginBottom: ".6rem" }}>
+      <WrittenMarks courseId={id} quizId={quizId} onChange={load} />
+      <div className="row" style={{ marginBottom: ".6rem", marginTop: "1rem" }}>
         <select value={show} onChange={(e) => setShow(e.target.value as typeof show)} style={{ width: "auto" }} aria-label="Which attempts">
           <option value="best">Best attempt per student</option>
           <option value="all">All attempts</option>
@@ -284,6 +313,11 @@ function Results() {
                           {s.score}/{s.total}
                         </strong>{" "}
                         <span className="small muted">{s.total ? `${Math.round(((s.score ?? 0) / s.total) * 100)}%` : ""}</span>
+                        {!!s.written_pending && (
+                          <span className="pill" title="Written answers not yet confirmed count as 0">
+                            {s.written_pending} to confirm
+                          </span>
+                        )}
                       </>
                     ) : (
                       <span className="small muted">
