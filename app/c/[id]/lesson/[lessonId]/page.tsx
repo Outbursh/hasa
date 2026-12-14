@@ -7,6 +7,7 @@ import { RequireAuth, useAuth } from "@/lib/auth";
 import { markLessonSeen } from "@/components/WelcomeChecklist";
 import { supabase, friendlyError } from "@/lib/supabase";
 import LessonBlocks from "@/components/LessonBlocks";
+import LessonPractice from "@/components/LessonPractice";
 import type { Course, Lesson, Week } from "@/lib/types";
 
 type Nav = { id: string; title: string } | null;
@@ -104,6 +105,7 @@ function LessonPage() {
       )}
       <h1 style={{ marginTop: ".3rem" }}>{lesson.title}</h1>
       <LessonBlocks blocks={lesson.blocks} grading={course?.grading} />
+      <LessonPractice courseId={id} lessonId={lesson.id} />
       <nav className="spread mt-lg" style={{ borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
         {prev ? (
           <Link href={`/c/${id}/lesson/${prev.id}`} className="small">

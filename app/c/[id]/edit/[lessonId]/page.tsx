@@ -15,6 +15,7 @@ const ADDABLE: { type: BlockType; label: string }[] = [
   { type: "equation", label: "Equation" },
   { type: "image", label: "Image" },
   { type: "callout", label: "Callout" },
+  { type: "reveal", label: "Hidden answer" },
   { type: "divider", label: "Divider" },
   { type: "grading", label: "Grading table" },
 ];
@@ -110,6 +111,13 @@ function BlockFields({
             <option value="warning">Watch out</option>
           </select>
           <textarea style={{ minHeight: "4.5rem" }} value={block.md} placeholder="Markdown and $math$" onChange={(e) => onChange({ ...block, md: e.target.value })} />
+        </>
+      );
+    case "reveal":
+      return (
+        <>
+          <input type="text" value={block.label} placeholder="Button text (default: Show answer), e.g. Answer to 1" onChange={(e) => onChange({ ...block, label: e.target.value })} style={{ marginBottom: ".5rem" }} />
+          <textarea style={{ minHeight: "4.5rem" }} value={block.md} placeholder="The answer or solution. Markdown and $math$. Students see it only when they tap the button." onChange={(e) => onChange({ ...block, md: e.target.value })} />
         </>
       );
     case "divider":

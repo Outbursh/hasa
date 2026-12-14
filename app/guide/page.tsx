@@ -75,7 +75,7 @@ const GUIDES: Record<Role, { intro: string; steps: Step[]; tips: string[] }> = {
       },
       {
         title: "Write your lessons",
-        body: "In “Weeks & lessons”, add a week, then add lessons. The editor has headings, text with math, equations, images, callouts and dividers. It saves every 30 seconds and on Ctrl+S, with a live preview beside it.",
+        body: "In “Weeks & lessons”, add a week, then add lessons. The editor has headings, text with math, equations, images, callouts, hidden answers (students tap to see them) and dividers. It saves every 30 seconds and on Ctrl+S, with a live preview beside it.",
       },
       {
         title: "Publish when ready",

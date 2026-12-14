@@ -37,6 +37,11 @@ def co(tone, md):
     return {"id": _id(), "type": "callout", "tone": tone, "md": md.strip()}
 
 
+def rv(label, md):
+    """Hidden answer: folded until the student taps it."""
+    return {"id": _id(), "type": "reveal", "label": label, "md": md.strip()}
+
+
 def hr():
     return {"id": _id(), "type": "divider"}
 
@@ -390,20 +395,20 @@ its area by (a) the trapezoidal rule, (b) Durand's rule and (c) Simpson's rule.
 """),
     hr(),
     h("Answers", 3),
-    co("note", """
+    rv("Show answer to 1", """
 **1.** (a) Trapezoidal: $0.5(0 + 2.4 + 3.1 + 3.3 + 2.8 + 1.6 + 0) = 0.5(13.2) = 6.60$ cm².
 (b) Durand's: $0.5(0 + 1.1(2.4) + 3.1 + 3.3 + 2.8 + 1.1(1.6) + 0) = 0.5(13.6) = 6.80$ cm².
 (c) Simpson's: $\\tfrac{0.5}{3}(0 + 4(2.4 + 3.3 + 1.6) + 2(3.1 + 2.8) + 0) = \\tfrac{0.5}{3}(41.0) = 6.83$ cm².
 """),
-    co("note", """
+    rv("Show answer to 2", """
 **2.** Simpson's rule needs an even number of strips. Apply it to 6 of the strips and use the trapezoidal rule on the
 remaining strip, then add the two areas. (Or add one more ordinate so there are 8 strips.)
 """),
-    co("note", "**3.** $A = 778 \\times 0.0645 = 50.18$ cm², or $778 \\times 0.01 = 7.78$ in²."),
-    co("note", "**4.** $N = 1689 - 1215 = 474$, so $A = 474 \\times 0.0645 = 30.57$ cm²."),
-    co("note", "**5.** It should read about 1550, so 1520 is **low**. Shorten the tracer arm slightly, re-check the test square, and repeat until it reads correctly."),
-    co("note", "**6.** The **work done per cycle** (after applying the diagram's pressure and volume scales). From that you get the indicated power."),
-    co("note", "**7.** Only the squares cut by the outline need guessing. A finer grid makes that border zone much thinner compared with the whole area, so the guessing error shrinks."),
+    rv("Show answer to 3", "**3.** $A = 778 \\times 0.0645 = 50.18$ cm², or $778 \\times 0.01 = 7.78$ in²."),
+    rv("Show answer to 4", "**4.** $N = 1689 - 1215 = 474$, so $A = 474 \\times 0.0645 = 30.57$ cm²."),
+    rv("Show answer to 5", "**5.** It should read about 1550, so 1520 is **low**. Shorten the tracer arm slightly, re-check the test square, and repeat until it reads correctly."),
+    rv("Show answer to 6", "**6.** The **work done per cycle** (after applying the diagram's pressure and volume scales). From that you get the indicated power."),
+    rv("Show answer to 7", "**7.** Only the squares cut by the outline need guessing. A finer grid makes that border zone much thinner compared with the whole area, so the guessing error shrinks."),
     hr(),
     h("References", 3),
     t("""

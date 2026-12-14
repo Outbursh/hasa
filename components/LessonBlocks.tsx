@@ -65,6 +65,15 @@ export default function LessonBlocks({ blocks, grading }: { blocks: Block[]; gra
                 </div>
               </aside>
             );
+          case "reveal":
+            return (
+              <details key={b.id} className="reveal">
+                <summary>{b.label.trim() || "Show answer"}</summary>
+                <div className="reveal-body">
+                  <Markdown>{b.md}</Markdown>
+                </div>
+              </details>
+            );
           case "divider":
             return <hr key={b.id} />;
           case "grading":

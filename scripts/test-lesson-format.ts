@@ -194,5 +194,27 @@ const example = p.slice(exampleStart, exampleEnd).replace(/<question text>/, "Wh
 r = parseLessonText(example);
 check("prompt example parses", r.ok && r.lessons[0].questions.length === 2 && r.lessons[0].questions[0].correct.index === 1, r.issues);
 
+check("prompt asks for hidden answers", p.includes("> ANSWER 1:"));
+check("prompt example has a hidden answer", r.lessons[0]?.blocks.some((b) => b.type === "reveal"), r.lessons[0]?.blocks);
+
+// 8. Hidden answers: > ANSWER n: / > SOLUTION: / > SAGOT: become fold-out reveal blocks; continuation lines join
+const hidden = `=== LESSON: Test Yourself ===
+**1.** Find the area.
+> ANSWER 1: $A = 0.5(13.2) = 6.60$ cm².
+> Check with Simpson's rule too.
+> SOLUTION: Work it out step by step.
+> Sagot sa 2: Mababa.
+> TIP: answers fold away
+`;
+r = parseLessonText(hidden);
+const hb = r.lessons[0]?.blocks ?? [];
+check("hidden ok", r.ok, r.issues);
+check("hidden block types", hb.map((b) => b.type).join(",") === "text,reveal,reveal,reveal,callout", hb.map((b) => b.type));
+const rv = hb.filter((b) => b.type === "reveal") as { label: string; md: string }[];
+check("hidden numbered label", rv[0]?.label === "Show answer to 1", rv[0]);
+check("hidden continuation joined", rv[0]?.md === "$A = 0.5(13.2) = 6.60$ cm².\nCheck with Simpson's rule too.", rv[0]);
+check("hidden solution label", rv[1]?.label === "Show solution" && rv[1]?.md === "Work it out step by step.", rv[1]);
+check("hidden Filipino label", rv[2]?.label === "Show answer to 2" && rv[2]?.md === "Mababa.", rv[2]);
+
 console.log(`TESTS: ${pass} passed, ${fail} failed${failed.length ? "\n - " + failed.join("\n - ") : ""}`);
 process.exit(fail ? 1 : 0);
